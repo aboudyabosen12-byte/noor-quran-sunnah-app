@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// جسر الاتصال مع خدمة الذكر العائم فوق التطبيقات (Android Native Overlay)
+/// جسر الاتصال مع خدمة الذكر العائم فوق التطبيقات (Android Native Overlay + KeepAlive + Exact Alarm)
 class OverlayBridge {
   OverlayBridge._();
   static const MethodChannel _channel =
@@ -26,11 +26,72 @@ class OverlayBridge {
     } catch (_) {}
   }
 
+  static Future<bool> isIgnoringBatteryOptimizations() async {
+    if (!_supported) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('isIgnoringBatteryOptimizations')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> requestIgnoreBatteryOptimizations() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('requestIgnoreBatteryOptimizations');
+    } catch (_) {}
+  }
+
+  static Future<bool> canScheduleExactAlarms() async {
+    if (!_supported) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('canScheduleExactAlarms')) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> requestExactAlarmPermission() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('requestExactAlarmPermission');
+    } catch (_) {}
+  }
+
+  static Future<bool> isKeepAliveEnabled() async {
+    if (!_supported) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('isKeepAliveEnabled')) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> setKeepAliveEnabled(bool enabled) async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('setKeepAliveEnabled', {'enabled': enabled});
+    } catch (_) {}
+  }
+
   static Future<bool> showOverlayNow(String text) async {
     if (!_supported) return false;
     try {
       return (await _channel.invokeMethod<bool>('showOverlayNow', {
             'text': text,
+          })) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> showOverlayDelayed(String text, {int seconds = 3}) async {
+    if (!_supported) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('showOverlayDelayed', {
+            'text': text,
+            'seconds': seconds,
           })) ??
           false;
     } catch (_) {

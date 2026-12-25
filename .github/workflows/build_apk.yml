@@ -41,23 +41,23 @@ jobs:
       - name: Verify & copy APK
         run: |
           ls -lh build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v5.0.0.apk
+          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v5.1.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v5.0.0-apk
-          path: noor-quran-sunnah-v5.0.0.apk
+          name: noor-quran-sunnah-v5.1.0-apk
+          path: noor-quran-sunnah-v5.1.0.apk
           retention-days: 90
 
       - name: Publish Direct Download Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete v5.0.0 --yes 2>/dev/null || true
-          git tag -f v5.0.0
-          git push -f origin v5.0.0
-          gh release create v5.0.0 noor-quran-sunnah-v5.0.0.apk \
-            --title "نور القرآن والسنة v5.0.0 - مصحف المدينة الرسمي QCF4 + إصلاح مواقيت الصلاة + الهجري والميلادي + موسوعة الأذكار" \
-            --notes "الإصدار 5.0.0: (1) مصحف المدينة المنورة الرسمي QCF4 (طبعة 1441 هـ - خط عثمان طه، مجمع الملك فهد) أوفلاين 100% بتصميم البرواز المسنن السماوي والبيج الذهبي مطابق تماماً للصور المرجعية مع شريط السورة المزخرف وورود الآيات الممتلئة وإزالة عيوب الخط القديمة بالكامل، (2) إصلاح خطأ وقت العصر الجسيم ومزامنة مواقيت الصلاة تلقائياً مع ساعة وتوقيت الهاتف (يشمل التوقيت الصيفي) مع عد تنازلي مباشر واتجاه القبلة و26 محافظة مصرية ومدن عربية، (3) إضافة التقويم الهجري والميلادي مع تعديل الرؤية ±2 يوم، (4) توسيع الأذكار إلى 14 قسماً شاملاً (105+ أذكار كاملة بدون أي اختصار) وتوسيع بطاقة الذكر العائم. تطوير عبده هانى (01003454792)." \
+          gh release delete v5.1.0 --yes 2>/dev/null || true
+          git tag -f v5.1.0
+          git push -f origin v5.1.0
+          gh release create v5.1.0 noor-quran-sunnah-v5.1.0.apk \
+            --title "نور القرآن والسنة v5.1.0 - ضبط مقاسات المصحف والزخارف الإسلامية + تقوية الذكر العائم فوق التطبيقات" \
+            --notes "الإصدار 5.1.0: (1) توحيد مقاسات خطوط مصحف المدينة الرسمي QCF4 وتصغير البسملة واسم السورة لتتناسب تماماً داخل الخرطوشة المزخرفة، (2) إضافة زخارف ونجوم إسلامية ثمانية على البرواز وشريط السورة وورود الآيات، (3) تقوية خدمة الذكر العائم للعمل فوق المتصفح وواتساب ويوتيوب على هواتف سامسونج وأندرويد 12–16 (منبّه دقيق + خدمة صامتة + استثناء البطارية + اختبار بعد 3 ثوانٍ + إغلاق بالزر X أو السحب لأسفل/جانباً)، (4) صيانة شاملة وحفظ إعدادات التقويم الهجري وتوقيت الهاتف. تطوير عبده هانى (01003454792)." \
             --latest

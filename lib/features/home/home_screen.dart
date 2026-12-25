@@ -75,11 +75,15 @@ class HomeScreen extends StatelessWidget {
     final dailyHadith = BundledHadithData.featuredExplained[
         DateTime.now().day % BundledHadithData.featuredExplained.length];
     final now = DateTime.now();
-    final hijri = HijriDateService.fromGregorian(now);
+    final hijri = HijriDateService.fromGregorian(
+      now,
+      dayAdjustment: settings.hijriAdjustDays,
+    );
     final nextPrayer = PrayerTimesService.nextPrayer(
       now: now,
       latitude: settings.latitude,
       longitude: settings.longitude,
+      utcOffset: settings.useDeviceTimezone ? null : settings.utcOffsetHours,
     );
 
     return Scaffold(
@@ -395,7 +399,7 @@ class HomeScreen extends StatelessWidget {
             children: [
               _QuickSectionCard(
                 title: 'المصحف الشريف',
-                subtitle: '١٥ سطراً أوفلاين بالزخارف',
+                subtitle: 'مصحف المدينة QCF4 أوفلاين',
                 icon: Icons.menu_book_rounded,
                 color: cs.primary,
                 onTap: () => _openMushaf(context),
@@ -426,7 +430,7 @@ class HomeScreen extends StatelessWidget {
               ),
               _QuickSectionCard(
                 title: 'الأذكار والأدعية',
-                subtitle: 'والرقية الشرعية الكاملة',
+                subtitle: '١٤ قسماً • ١٠٥+ ذكراً كاملاً',
                 icon: Icons.wb_twilight_rounded,
                 color: const Color(0xFF7A4E2D),
                 onTap: () => onNavigateTab(3),

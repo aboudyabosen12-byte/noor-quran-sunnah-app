@@ -82,6 +82,8 @@ class SettingsController extends ChangeNotifier {
   double latitude = 30.0444;
   double longitude = 31.2357;
   double utcOffsetHours = 2.0;
+  bool useDeviceTimezone = true;
+  int hijriAdjustDays = 0;
 
   bool get isLoaded => _prefs != null;
 
@@ -234,6 +236,8 @@ class SettingsController extends ChangeNotifier {
     latitude = p.getDouble('city_lat') ?? 30.0444;
     longitude = p.getDouble('city_lng') ?? 31.2357;
     utcOffsetHours = p.getDouble('city_utc_offset') ?? 2.0;
+    useDeviceTimezone = p.getBool('use_device_timezone') ?? true;
+    hijriAdjustDays = (p.getInt('hijri_adjust_days') ?? 0).clamp(-2, 2);
 
     notifyListeners();
     await _syncNotifications();
@@ -635,6 +639,18 @@ class SettingsController extends ChangeNotifier {
     await _prefs?.setDouble('city_lat', lat);
     await _prefs?.setDouble('city_lng', lng);
     await _prefs?.setDouble('city_utc_offset', utcOffset);
+    notifyListeners();
+  }
+
+  Future<void> setUseDeviceTimezone(bool value) async {
+    useDeviceTimezone = value;
+    await _prefs?.setBool('use_device_timezone', value);
+    notifyListeners();
+  }
+
+  Future<void> setHijriAdjustDays(int days) async {
+    hijriAdjustDays = days.clamp(-2, 2);
+    await _prefs?.setInt('hijri_adjust_days', hijriAdjustDays);
     notifyListeners();
   }
 }

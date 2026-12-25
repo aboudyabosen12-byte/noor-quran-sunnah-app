@@ -24,19 +24,20 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.res.ResourcesCompat
+import kotlin.math.abs
 
 /**
- * خدمة عرض الذكر العائم فوق جميع التطبيقات على شاشة الجوال
- * - خط عربي فاخر (Amiri Bold + Cairo)
- * - زر إغلاق واضح (✕)
- * - السحب للأسفل للإغلاق الفوري (Swipe Down to Dismiss)
+ * خدمة عرض بطاقة الذكر العائمة الفاخرة فوق جميع التطبيقات على شاشة الجوال
+ * - تظهر فوق المتصفح وواتساب ويوتيوب والشاشة الرئيسية بدون إيقاف التصفح
+ * - خط عربي فاخر (Amiri Bold + Cairo) بزخرفة إسلامية ذهبية
+ * - زر إغلاق واضح (✕) + السحب للأسفل أو جانباً للإخفاء الفوري
  */
 class DhikrOverlayService : Service() {
 
     private var windowManager: WindowManager? = null
     private var overlayView: View? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val autoDismissRunnable = Runnable { dismissOverlay(slideDown = true) }
+    private val autoDismissRunnable = Runnable { dismissOverlay(slideDown = true, slideX = 0f) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,37 +69,37 @@ class DhikrOverlayService : Service() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(16))
+            setPadding(dp(18), dp(10), dp(18), dp(14))
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TR_BL,
                 intArrayOf(
-                    Color.parseColor("#0E6E54"),
-                    Color.parseColor("#084B3A"),
+                    Color.parseColor("#0F7459"),
+                    Color.parseColor("#094F3D"),
                     Color.parseColor("#052E24")
                 )
             ).apply {
                 cornerRadius = dp(22).toFloat()
-                setStroke(dp(2), Color.parseColor("#D4AF5A"))
+                setStroke(dp(2), Color.parseColor("#DEC068"))
             }
-            elevation = dp(12).toFloat()
+            elevation = dp(14).toFloat()
         }
 
         // مقبض السحب للأسفل
         val handle = View(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(3).toFloat()
-                setColor(Color.parseColor("#80E5C15E"))
+                setColor(Color.parseColor("#99E8C86E"))
             }
         }
         root.addView(
             handle,
-            LinearLayout.LayoutParams(dp(42), dp(4)).apply {
+            LinearLayout.LayoutParams(dp(44), dp(4)).apply {
                 bottomMargin = dp(8)
             }
         )
 
-        // الصف العلوي: العنوان + زر النسخ + زر الإغلاق (X)
+        // الصف العلوي: زخرفة + العنوان + زر النسخ + زر الإغلاق (✕)
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -109,8 +110,8 @@ class DhikrOverlayService : Service() {
         val amiriFont = runCatching { ResourcesCompat.getFont(this, R.font.amiri_bold) }.getOrNull()
 
         val titleView = TextView(this).apply {
-            text = "✦ نور • ذكّر قلبك بالله"
-            setTextColor(Color.parseColor("#E5C15E"))
+            text = "۞ نور القرآن • ذكّر قلبك بالله"
+            setTextColor(Color.parseColor("#ECD07A"))
             textSize = 12f
             if (cairoFont != null) typeface = cairoFont
             gravity = Gravity.START
@@ -122,13 +123,14 @@ class DhikrOverlayService : Service() {
 
         val copyBtn = TextView(this).apply {
             text = "نسخ"
-            setTextColor(Color.parseColor("#F5EFE0"))
+            setTextColor(Color.parseColor("#FAF4E6"))
             textSize = 11.5f
             if (cairoFont != null) typeface = cairoFont
-            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setPadding(dp(11), dp(4), dp(11), dp(4))
             background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#28FFFFFF"))
+                cornerRadius = dp(11).toFloat()
+                setColor(Color.parseColor("#2EFFFFFF"))
+                setStroke(dp(1), Color.parseColor("#55ECD07A"))
             }
             setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -147,17 +149,18 @@ class DhikrOverlayService : Service() {
         val closeBtn = TextView(this).apply {
             text = "✕"
             setTextColor(Color.WHITE)
-            textSize = 16f
+            textSize = 16.5f
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#44FFFFFF"))
+                setColor(Color.parseColor("#4DFFFFFF"))
+                setStroke(dp(1), Color.parseColor("#88ECD07A"))
             }
-            setOnClickListener { dismissOverlay(slideDown = false) }
+            setOnClickListener { dismissOverlay(slideDown = false, slideX = 0f) }
         }
         headerRow.addView(
             closeBtn,
-            LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+            LinearLayout.LayoutParams(dp(34), dp(34)).apply {
                 marginStart = dp(8)
             }
         )
@@ -170,16 +173,35 @@ class DhikrOverlayService : Service() {
             )
         )
 
+        // خط زخرفي ذهبي فاصل
+        val divider = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    Color.TRANSPARENT,
+                    Color.parseColor("#88DEC068"),
+                    Color.TRANSPARENT
+                )
+            )
+        }
+        root.addView(
+            divider,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(2)
+            }
+        )
+
         // نص الذكر بخط أميري فاخر وواضح
         val dhikrView = TextView(this).apply {
             text = dhikrText
             setTextColor(Color.WHITE)
-            textSize = 21f
+            textSize = 20.5f
             if (amiriFont != null) typeface = amiriFont
             gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL
             setLineSpacing(dp(4).toFloat(), 1.15f)
-            setPadding(dp(4), dp(10), dp(4), dp(6))
+            setPadding(dp(4), dp(6), dp(4), dp(6))
         }
         root.addView(
             dhikrView,
@@ -189,10 +211,10 @@ class DhikrOverlayService : Service() {
             )
         )
 
-        // تلميح السحب للأسفل
+        // تلميح السحب للأسفل أو جانباً
         val hintView = TextView(this).apply {
-            text = "اسحب لأسفل للإخفاء"
-            setTextColor(Color.parseColor("#99FFFFFF"))
+            text = "✦ اسحب لأسفل أو اضغط ✕ للإخفاء ✦"
+            setTextColor(Color.parseColor("#AAFAF4E6"))
             textSize = 10f
             if (cairoFont != null) typeface = cairoFont
             gravity = Gravity.CENTER
@@ -211,37 +233,49 @@ class DhikrOverlayService : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT,
             layoutType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(48)
+            y = dp(44)
         }
 
-        // السحب للأسفل لإغلاق الذكر (Swipe Down to Dismiss)
+        // السحب للأسفل أو يميناً/يساراً لإغلاق البطاقة بسلاسة
+        var startRawX = 0f
         var startRawY = 0f
-        var currentDeltaY = 0f
+        var deltaX = 0f
+        var deltaY = 0f
         root.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    startRawX = event.rawX
                     startRawY = event.rawY
-                    currentDeltaY = 0f
+                    deltaX = 0f
+                    deltaY = 0f
                     handler.removeCallbacks(autoDismissRunnable)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    currentDeltaY = (event.rawY - startRawY).coerceAtLeast(-dp(24).toFloat())
-                    v.translationY = currentDeltaY
-                    v.alpha = (1f - (currentDeltaY / dp(180).toFloat()).coerceIn(0f, 0.7f))
+                    deltaX = event.rawX - startRawX
+                    deltaY = (event.rawY - startRawY).coerceAtLeast(-dp(24).toFloat())
+                    v.translationX = deltaX * 0.65f
+                    v.translationY = deltaY
+                    val dist = maxOf(deltaY.coerceAtLeast(0f), abs(deltaX) * 0.65f)
+                    v.alpha = (1f - (dist / dp(180).toFloat()).coerceIn(0f, 0.72f))
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (currentDeltaY > dp(65)) {
-                        dismissOverlay(slideDown = true)
-                    } else {
-                        v.animate().translationY(0f).alpha(1f).setDuration(180).start()
-                        handler.postDelayed(autoDismissRunnable, AUTO_DISMISS_MS)
+                    when {
+                        deltaY > dp(58) -> dismissOverlay(slideDown = true, slideX = 0f)
+                        abs(deltaX) > dp(105) -> dismissOverlay(
+                            slideDown = false,
+                            slideX = if (deltaX > 0) dp(420).toFloat() else -dp(420).toFloat()
+                        )
+                        else -> {
+                            v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(180).start()
+                            handler.postDelayed(autoDismissRunnable, AUTO_DISMISS_MS)
+                        }
                     }
                     true
                 }
@@ -255,24 +289,29 @@ class DhikrOverlayService : Service() {
 
         try {
             windowManager?.addView(root, params)
-            root.animate().alpha(1f).translationY(0f).setDuration(300).start()
+            root.animate().alpha(1f).translationY(0f).setDuration(280).start()
             handler.postDelayed(autoDismissRunnable, AUTO_DISMISS_MS)
         } catch (_: Exception) {
             stopSelf()
         }
     }
 
-    private fun dismissOverlay(slideDown: Boolean) {
+    private fun dismissOverlay(slideDown: Boolean, slideX: Float) {
         handler.removeCallbacks(autoDismissRunnable)
         val view = overlayView ?: run {
             stopSelf()
             return
         }
-        val targetY = if (slideDown) dp(220).toFloat() else -dp(90).toFloat()
+        val targetY = when {
+            slideX != 0f -> view.translationY
+            slideDown -> dp(220).toFloat()
+            else -> -dp(90).toFloat()
+        }
         view.animate()
+            .translationX(slideX)
             .translationY(targetY)
             .alpha(0f)
-            .setDuration(240)
+            .setDuration(230)
             .setListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     removeViewImmediately()

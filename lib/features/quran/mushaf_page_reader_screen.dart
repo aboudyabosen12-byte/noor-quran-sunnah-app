@@ -617,9 +617,13 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
             final slotHeight = isOpeningSpread
                 ? (constraints.maxHeight * 0.72) / lineCount.clamp(1, 15)
                 : constraints.maxHeight / 15.0;
-            final baseFontSize = isOpeningSpread
-                ? (slotHeight * 0.56).clamp(18.0, 32.0)
-                : (slotHeight * 0.60).clamp(17.0, 29.0);
+            // توحيد المقاس البصري لجميع الأسطر على الصفحة مع مراعاة عرض الشاشة
+            final widthBasedSize = (constraints.maxWidth / 15.8).clamp(15.5, 22.5);
+            final heightCap = isOpeningSpread ? slotHeight * 0.54 : slotHeight * 0.52;
+            final baseFontSize =
+                widthBasedSize < heightCap ? widthBasedSize : heightCap;
+            final basmalahSize = (baseFontSize * 0.80).clamp(14.0, 19.5);
+            final bannerHeight = (slotHeight * 0.86).clamp(28.0, 40.0);
 
             final rows = <Widget>[];
             for (final line in qPage.lines) {
@@ -636,7 +640,7 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                         qcf4HeaderChar: tok.char,
                         frame: frame,
                         paper: paper,
-                        height: (slotHeight * 0.88).clamp(26.0, 44.0),
+                        height: bannerHeight,
                       ),
                     ),
                   ),
@@ -647,16 +651,19 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                   SizedBox(
                     height: slotHeight,
                     child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          tok.char,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: tok.fontFamily,
-                            fontSize: (slotHeight * 0.66).clamp(18.0, 34.0),
-                            color: paper.textColor,
-                            height: 1.0,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tok.char,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: tok.fontFamily,
+                              fontSize: basmalahSize,
+                              color: paper.textColor,
+                              height: 1.0,
+                            ),
                           ),
                         ),
                       ),

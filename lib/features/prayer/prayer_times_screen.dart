@@ -18,8 +18,6 @@ class PrayerTimesScreen extends StatefulWidget {
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   Timer? _timer;
   DateTime _now = DateTime.now();
-  bool _useDeviceTimezone = true;
-  int _hijriAdjustDays = 0;
 
   @override
   void initState() {
@@ -123,10 +121,10 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final s = widget.settings;
-    final activeOffset = _useDeviceTimezone
+    final activeOffset = s.useDeviceTimezone
         ? PrayerTimesService.deviceUtcOffset(_now)
         : s.utcOffsetHours;
-    final tzLabel = _useDeviceTimezone
+    final tzLabel = s.useDeviceTimezone
         ? 'بتوقيت الهاتف (${PrayerTimesService.deviceTimezoneLabel(_now)})'
         : 'بتوقيت المدينة (UTC+${s.utcOffsetHours.toInt()})';
 
@@ -144,7 +142,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     );
     final hijri = HijriDateService.fromGregorian(
       _now,
-      dayAdjustment: _hijriAdjustDays,
+      dayAdjustment: s.hijriAdjustDays,
     );
     final occasion = HijriDateService.upcomingOccasion(hijri);
     final qibla = PrayerTimesService.qiblaBearing(s.latitude, s.longitude);
@@ -378,14 +376,17 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.remove_circle_outline,
                                 size: 20),
-                            onPressed: _hijriAdjustDays > -2
-                                ? () => setState(() => _hijriAdjustDays--)
+                            onPressed: s.hijriAdjustDays > -2
+                                ? () {
+                                    s.setHijriAdjustDays(s.hijriAdjustDays - 1);
+                                    setState(() {});
+                                  }
                                 : null,
                           ),
                           Text(
-                            _hijriAdjustDays == 0
+                            s.hijriAdjustDays == 0
                                 ? 'قياسي'
-                                : '${_hijriAdjustDays > 0 ? '+' : ''}${AppConstants.toArabicDigits(_hijriAdjustDays)} يوم',
+                                : '${s.hijriAdjustDays > 0 ? '+' : ''}${AppConstants.toArabicDigits(s.hijriAdjustDays)} يوم',
                             style: const TextStyle(
                                 fontSize: 12, fontWeight: FontWeight.w800),
                           ),
@@ -393,8 +394,11 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                             visualDensity: VisualDensity.compact,
                             icon:
                                 const Icon(Icons.add_circle_outline, size: 20),
-                            onPressed: _hijriAdjustDays < 2
-                                ? () => setState(() => _hijriAdjustDays++)
+                            onPressed: s.hijriAdjustDays < 2
+                                ? () {
+                                    s.setHijriAdjustDays(s.hijriAdjustDays + 1);
+                                    setState(() {});
+                                  }
                                 : null,
                           ),
                         ],
@@ -421,8 +425,11 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                     'يعالج التوقيت الصيفي والشتوي تلقائياً (${PrayerTimesService.deviceTimezoneLabel(_now)})',
                     style: const TextStyle(fontSize: 11.5),
                   ),
-                  value: _useDeviceTimezone,
-                  onChanged: (v) => setState(() => _useDeviceTimezone = v),
+                  value: s.useDeviceTimezone,
+                  onChanged: (v) {
+                    s.setUseDeviceTimezone(v);
+                    setState(() {});
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(

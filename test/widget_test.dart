@@ -45,10 +45,10 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v5.0.0 version match', () {
+  test('Developer info and v5.1.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '5.0.0');
+    expect(AppConstants.appVersion, '5.1.0');
   });
 
   test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
@@ -174,6 +174,14 @@ void main() {
     final done2 = await controller.incrementTasbih();
     expect(done1, isFalse);
     expect(done2, isTrue);
+
+    await controller.setUseDeviceTimezone(false);
+    await controller.setHijriAdjustDays(1);
+    expect(controller.useDeviceTimezone, isFalse);
+    expect(controller.hijriAdjustDays, 1);
+
+    await controller.setHijriAdjustDays(5);
+    expect(controller.hijriAdjustDays, 2);
   });
 
   testWidgets('App launches in RTL Arabic with all 5 navigation tabs', (tester) async {
