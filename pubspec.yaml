@@ -1,0 +1,53 @@
+name: noor_islamic_app
+description: "تطبيق نور القرآن والسنة - القرآن الكريم كاملاً والتفاسير والأحاديث وشروحها والأذكار والرقية الشرعية والأدعية والمسبحة الذكية وتنبيهات الأذكار"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  http: ^1.7.0
+  shared_preferences: ^2.5.6
+  path_provider: ^2.1.7
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  audioplayers: ^6.8.1
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+  intl: ^0.20.3
+  workmanager: ^0.10.11
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/data/
+
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Variable.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
+    - family: ScheherazadeNew
+      fonts:
+        - asset: assets/fonts/ScheherazadeNew-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ScheherazadeNew-Bold.ttf
+          weight: 700
