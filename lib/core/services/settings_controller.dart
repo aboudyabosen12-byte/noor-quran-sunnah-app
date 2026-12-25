@@ -6,17 +6,33 @@ import '../../models/dhikr_model.dart';
 import '../../models/surah_model.dart';
 import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
+import '../theme/mushaf_style.dart';
 import 'notification_service.dart';
 
-/// وحدة التحكم المركزية في حالة وإعدادات التطبيق بالكامل
+/// وحدة التحكم المركزية في حالة وإعدادات التطبيق بالكامل (الإصدار 2.0)
 class SettingsController extends ChangeNotifier {
   SharedPreferences? _prefs;
 
-  // المظهر والخطوط
+  // المظهر العام والخطوط
   AppPalette palette = AppPalette.emeraldGold;
   ThemeMode themeMode = ThemeMode.light;
-  double quranFontSize = 26;
+  double quranFontSize = 24.5;
   double generalFontSize = 18;
+
+  // تخصيص المصحف المطبوع (البرواز، أرضية الصفحة، اتجاه التقليب، الخط)
+  String mushafFrameId = MushafThemes.frameStyles.first.id;
+  String mushafPaperId = MushafThemes.paperStyles.first.id;
+  MushafScrollMode mushafScrollMode = MushafScrollMode.horizontal;
+  String mushafFontFamily = 'ScheherazadeNew';
+  int lastMushafPage = 1;
+
+  // ختمة القرآن الكريم
+  int khatmahTargetDays = 30;
+  int khatmahCurrentPage = 1;
+  DateTime? khatmahStartDate;
+
+  // سجل البحث الأخير في القرآن
+  List<String> recentQuranSearches = [];
 
   // القرآن والتفسير
   String defaultReciterId = AppConstants.reciters.first.id;
@@ -26,9 +42,11 @@ class SettingsController extends ChangeNotifier {
   int lastAyahNumber = 1;
   List<BookmarkModel> bookmarks = [];
 
-  // المفضلات (أحاديث وأدعية)
+  // المفضلات (أحاديث وأدعية) وتقدم الأذكار اليومي
   Set<String> favoriteHadithIds = {};
   Set<String> favoriteDuaIds = {};
+  Set<String> completedAdhkarToday = {};
+  String _adhkarDate = '';
 
   // المسبحة الذكية
   String activeTasbihId = TasbihatData.allTasbihat.first.id;
@@ -56,12 +74,19 @@ class SettingsController extends ChangeNotifier {
   bool notificationSound = true;
   bool notificationVibrate = true;
 
-  // المدينة الافتراضية لمواقيت الصلاة (مصر)
+  // المدينة الافتراضية لمواقيت الصلاة (الهيئة المصرية العامة للمساحة)
   String cityName = 'القاهرة، مصر';
   double latitude = 30.0444;
   double longitude = 31.2357;
+  double utcOffsetHours = 2.0;
 
   bool get isLoaded => _prefs != null;
+
+  MushafFrameStyle get activeMushafFrame =>
+      MushafThemes.frameById(mushafFrameId);
+
+  MushafPaperStyle get activeMushafPaper =>
+      MushafThemes.paperById(mushafPaperId);
 
   List<TasbihItem> get allTasbihat =>
       [...TasbihatData.allTasbihat, ...customTasbihat];
@@ -81,20 +106,47 @@ class SettingsController extends ChangeNotifier {
         orElse: () => AppConstants.tafsirEditions.first,
       );
 
+  int get khatmahDailyPages => (604 / khatmahTargetDays).ceil();
+
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
     final p = _prefs!;
 
     final paletteIdx = p.getInt('palette') ?? 0;
-    palette = AppPalette.values[paletteIdx.clamp(0, AppPalette.values.length - 1)];
+    palette =
+        AppPalette.values[paletteIdx.clamp(0, AppPalette.values.length - 1)];
 
     final modeIdx = p.getInt('theme_mode') ?? ThemeMode.light.index;
     themeMode = ThemeMode.values[modeIdx.clamp(0, ThemeMode.values.length - 1)];
 
-    quranFontSize = p.getDouble('quran_font_size') ?? 26;
+    quranFontSize = p.getDouble('quran_font_size') ?? 24.5;
     generalFontSize = p.getDouble('general_font_size') ?? 18;
-    defaultReciterId = p.getString('default_reciter') ?? AppConstants.reciters.first.id;
-    defaultTafsirId = p.getString('default_tafsir') ?? AppConstants.tafsirEditions.first.id;
+
+    // تخصيص المصحف
+    mushafFrameId =
+        p.getString('mushaf_frame_id') ?? MushafThemes.frameStyles.first.id;
+    mushafPaperId =
+        p.getString('mushaf_paper_id') ?? MushafThemes.paperStyles.first.id;
+    final scrollIdx = p.getInt('mushaf_scroll_mode') ?? 0;
+    mushafScrollMode = MushafScrollMode
+        .values[scrollIdx.clamp(0, MushafScrollMode.values.length - 1)];
+    mushafFontFamily = p.getString('mushaf_font_family') ?? 'ScheherazadeNew';
+    lastMushafPage = (p.getInt('last_mushaf_page') ?? 1).clamp(1, 604);
+
+    // الختمة
+    khatmahTargetDays = p.getInt('khatmah_target_days') ?? 30;
+    khatmahCurrentPage = (p.getInt('khatmah_current_page') ?? lastMushafPage)
+        .clamp(1, 604);
+    final startStr = p.getString('khatmah_start_date');
+    khatmahStartDate =
+        startStr != null ? DateTime.tryParse(startStr) : null;
+
+    recentQuranSearches = p.getStringList('recent_quran_searches') ?? [];
+
+    defaultReciterId =
+        p.getString('default_reciter') ?? AppConstants.reciters.first.id;
+    defaultTafsirId =
+        p.getString('default_tafsir') ?? AppConstants.tafsirEditions.first.id;
 
     lastSurahNumber = p.getInt('last_surah') ?? 1;
     lastSurahName = p.getString('last_surah_name') ?? 'الفاتحة';
@@ -114,14 +166,26 @@ class SettingsController extends ChangeNotifier {
     favoriteHadithIds = (p.getStringList('fav_hadiths') ?? []).toSet();
     favoriteDuaIds = (p.getStringList('fav_duas') ?? []).toSet();
 
-    activeTasbihId = p.getString('tasbih_id') ?? TasbihatData.allTasbihat.first.id;
+    final todayKey = _todayKey();
+    _adhkarDate = p.getString('adhkar_date') ?? todayKey;
+    if (_adhkarDate == todayKey) {
+      completedAdhkarToday =
+          (p.getStringList('completed_adhkar_today') ?? []).toSet();
+    } else {
+      completedAdhkarToday = {};
+      _adhkarDate = todayKey;
+      await p.setString('adhkar_date', todayKey);
+      await p.setStringList('completed_adhkar_today', []);
+    }
+
+    activeTasbihId =
+        p.getString('tasbih_id') ?? TasbihatData.allTasbihat.first.id;
     currentCount = p.getInt('tasbih_current') ?? 0;
     targetCount = p.getInt('tasbih_target') ?? 33;
     lifetimeTotal = p.getInt('tasbih_lifetime') ?? 0;
     autoAdvanceTasbih = p.getBool('tasbih_auto_advance') ?? true;
     misbahaHaptics = p.getBool('tasbih_haptics') ?? true;
 
-    final todayKey = _todayKey();
     _lastStatsDate = p.getString('tasbih_stats_date') ?? todayKey;
     if (_lastStatsDate == todayKey) {
       todayTotal = p.getInt('tasbih_today') ?? 0;
@@ -156,6 +220,7 @@ class SettingsController extends ChangeNotifier {
     cityName = p.getString('city_name') ?? 'القاهرة، مصر';
     latitude = p.getDouble('city_lat') ?? 30.0444;
     longitude = p.getDouble('city_lng') ?? 31.2357;
+    utcOffsetHours = p.getDouble('city_utc_offset') ?? 2.0;
 
     notifyListeners();
     await _syncNotifications();
@@ -180,7 +245,7 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setQuranFontSize(double value) async {
-    quranFontSize = value.clamp(18, 42);
+    quranFontSize = value.clamp(16, 40);
     await _prefs?.setDouble('quran_font_size', quranFontSize);
     notifyListeners();
   }
@@ -188,6 +253,93 @@ class SettingsController extends ChangeNotifier {
   Future<void> setGeneralFontSize(double value) async {
     generalFontSize = value.clamp(14, 28);
     await _prefs?.setDouble('general_font_size', generalFontSize);
+    notifyListeners();
+  }
+
+  // --- تخصيص المصحف ---
+  Future<void> setMushafFrame(String id) async {
+    mushafFrameId = id;
+    await _prefs?.setString('mushaf_frame_id', id);
+    notifyListeners();
+  }
+
+  Future<void> setMushafPaper(String id) async {
+    mushafPaperId = id;
+    await _prefs?.setString('mushaf_paper_id', id);
+    notifyListeners();
+  }
+
+  Future<void> setMushafScrollMode(MushafScrollMode mode) async {
+    mushafScrollMode = mode;
+    await _prefs?.setInt('mushaf_scroll_mode', mode.index);
+    notifyListeners();
+  }
+
+  Future<void> setMushafFontFamily(String family) async {
+    mushafFontFamily = family;
+    await _prefs?.setString('mushaf_font_family', family);
+    notifyListeners();
+  }
+
+  Future<void> saveLastMushafPage(int page, {String? surahName, int? surahNumber, int? ayahNumber}) async {
+    lastMushafPage = page.clamp(1, 604);
+    await _prefs?.setInt('last_mushaf_page', lastMushafPage);
+    if (surahName != null) {
+      lastSurahName = surahName;
+      await _prefs?.setString('last_surah_name', surahName);
+    }
+    if (surahNumber != null) {
+      lastSurahNumber = surahNumber;
+      await _prefs?.setInt('last_surah', surahNumber);
+    }
+    if (ayahNumber != null) {
+      lastAyahNumber = ayahNumber;
+      await _prefs?.setInt('last_ayah', ayahNumber);
+    }
+    notifyListeners();
+  }
+
+  // --- ختمة القرآن ---
+  Future<void> startKhatmah(int days) async {
+    khatmahTargetDays = days;
+    khatmahCurrentPage = 1;
+    khatmahStartDate = DateTime.now();
+    await _prefs?.setInt('khatmah_target_days', days);
+    await _prefs?.setInt('khatmah_current_page', 1);
+    await _prefs?.setString(
+      'khatmah_start_date',
+      khatmahStartDate!.toIso8601String(),
+    );
+    notifyListeners();
+  }
+
+  Future<void> updateKhatmahPage(int page) async {
+    khatmahCurrentPage = page.clamp(1, 604);
+    khatmahStartDate ??= DateTime.now();
+    await _prefs?.setInt('khatmah_current_page', khatmahCurrentPage);
+    await _prefs?.setString(
+      'khatmah_start_date',
+      khatmahStartDate!.toIso8601String(),
+    );
+    notifyListeners();
+  }
+
+  // --- سجل البحث في القرآن ---
+  Future<void> addRecentQuranSearch(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return;
+    recentQuranSearches.remove(q);
+    recentQuranSearches.insert(0, q);
+    if (recentQuranSearches.length > 10) {
+      recentQuranSearches = recentQuranSearches.take(10).toList();
+    }
+    await _prefs?.setStringList('recent_quran_searches', recentQuranSearches);
+    notifyListeners();
+  }
+
+  Future<void> clearRecentQuranSearches() async {
+    recentQuranSearches.clear();
+    await _prefs?.setStringList('recent_quran_searches', []);
     notifyListeners();
   }
 
@@ -246,7 +398,7 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- المفضلات ---
+  // --- المفضلات وتقدم الأذكار اليومي ---
   Future<void> toggleFavoriteHadith(String id) async {
     if (favoriteHadithIds.contains(id)) {
       favoriteHadithIds.remove(id);
@@ -267,8 +419,22 @@ class SettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> markAdhkarCompletedToday(String categoryId) async {
+    final today = _todayKey();
+    if (_adhkarDate != today) {
+      completedAdhkarToday.clear();
+      _adhkarDate = today;
+      await _prefs?.setString('adhkar_date', today);
+    }
+    completedAdhkarToday.add(categoryId);
+    await _prefs?.setStringList(
+      'completed_adhkar_today',
+      completedAdhkarToday.toList(),
+    );
+    notifyListeners();
+  }
+
   // --- المسبحة الذكية ---
-  /// ترجع true إذا اكتملت الدورة الحالية
   Future<bool> incrementTasbih() async {
     final today = _todayKey();
     if (_lastStatsDate != today) {
@@ -430,13 +596,20 @@ class SettingsController extends ChangeNotifier {
     );
   }
 
-  Future<void> setCity(String name, double lat, double lng) async {
+  Future<void> setCity(
+    String name,
+    double lat,
+    double lng,
+    double utcOffset,
+  ) async {
     cityName = name;
     latitude = lat;
     longitude = lng;
+    utcOffsetHours = utcOffset;
     await _prefs?.setString('city_name', name);
     await _prefs?.setDouble('city_lat', lat);
     await _prefs?.setDouble('city_lng', lng);
+    await _prefs?.setDouble('city_utc_offset', utcOffset);
     notifyListeners();
   }
 }

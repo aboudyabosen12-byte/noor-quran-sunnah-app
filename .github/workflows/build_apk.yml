@@ -41,23 +41,23 @@ jobs:
       - name: Verify & copy APK
         run: |
           ls -lh build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v1.0.0.apk
+          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v2.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-release-apk
-          path: noor-quran-sunnah-v1.0.0.apk
+          name: noor-quran-sunnah-v2.0.0-apk
+          path: noor-quran-sunnah-v2.0.0.apk
           retention-days: 90
 
       - name: Publish Direct Download Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete v1.0.0 --yes 2>/dev/null || true
-          git tag -f v1.0.0
-          git push -f origin v1.0.0
-          gh release create v1.0.0 noor-quran-sunnah-v1.0.0.apk \
-            --title "نور القرآن والسنة v1.0.0" \
-            --notes "ملف التثبيت المباشر لأندرويد (Release APK) لتطبيق نور القرآن والسنة - تطوير عبده هانى (01003454792)." \
+          gh release delete v2.0.0 --yes 2>/dev/null || true
+          git tag -f v2.0.0
+          git push -f origin v2.0.0
+          gh release create v2.0.0 noor-quran-sunnah-v2.0.0.apk \
+            --title "نور القرآن والسنة v2.0.0 - المصحف المصوّر" \
+            --notes "الإصدار 2.0.0: المصحف الشريف المصوّر (604 صفحات مطابقة للمصحف المطبوع مع برواز وزخارف وتغيير لون البرواز والأرضية وتقليب عرضي بالتاتش من اليمين لليسار وطولي)، محرك بحث ذكي في القرآن، متابعة الختمة، مواقيت الصلاة أوفلاين، أسماء الله الحسنى 99، وترقية الأحاديث والأذكار. تطوير عبده هانى (01003454792)." \
             --latest

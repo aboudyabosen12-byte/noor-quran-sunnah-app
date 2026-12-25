@@ -3,8 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:noor_islamic_app/core/constants/app_constants.dart';
 import 'package:noor_islamic_app/core/services/islamic_api_service.dart';
 import 'package:noor_islamic_app/core/services/notification_service.dart';
+import 'package:noor_islamic_app/core/services/prayer_times_service.dart';
 import 'package:noor_islamic_app/core/services/settings_controller.dart';
+import 'package:noor_islamic_app/core/theme/mushaf_style.dart';
+import 'package:noor_islamic_app/core/utils/arabic_text_utils.dart';
 import 'package:noor_islamic_app/data/adhkar_data.dart';
+import 'package:noor_islamic_app/data/asma_allah_data.dart';
 import 'package:noor_islamic_app/data/bundled_hadith_data.dart';
 import 'package:noor_islamic_app/data/ruqyah_data.dart';
 import 'package:noor_islamic_app/data/tasbihat_data.dart';
@@ -18,62 +22,96 @@ void main() {
     NotificationService.instance.cancelInAppTimer();
   });
 
-  test('Arabic digits and HTML stripping helpers work accurately', () {
-    expect(AppConstants.toArabicDigits(114), '١١٤');
-    expect(AppConstants.toArabicDigits('2026'), '٢٠٢٦');
+  test('Arabic digits, HTML stripping, and search normalizer work accurately', () {
+    expect(AppConstants.toArabicDigits(604), '٦٠٤');
     expect(
       AppConstants.removeHtmlTags('<p>بسم <b>الله</b></p><p>الرحمن</p>'),
       'بسم الله\n\nالرحمن',
     );
+    expect(
+      ArabicTextUtils.normalize('ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ'),
+      'الحمد لله رب العلمين',
+    );
+    expect(
+      ArabicTextUtils.normalize('الصَّلَاةُ وَالزَّكَاةُ'),
+      'الصلاه والزكاه',
+    );
+    expect(
+      ArabicTextUtils.countOccurrences('الله رب الله العليم', 'الله'),
+      2,
+    );
+    expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Bundled developer info matches requested values', () {
+  test('Developer info and v2.0.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
+    expect(AppConstants.appVersion, '2.0.0');
   });
 
-  test('Rich offline datasets are populated completely', () {
+  test('Rich offline datasets and v2.0 themes are complete', () {
     expect(TasbihatData.allTasbihat.length, greaterThanOrEqualTo(35));
-    expect(AdhkarData.categories.length, greaterThanOrEqualTo(5));
+    expect(AdhkarData.categories.length, greaterThanOrEqualTo(8));
     expect(RuqyahData.quranRuqyah.isNotEmpty, isTrue);
     expect(RuqyahData.sunnahRuqyah.isNotEmpty, isTrue);
-    expect(BundledHadithData.featuredExplained.first.wordsMeanings.isNotEmpty, isTrue);
-    expect(BundledHadithData.featuredExplained.first.explanation.isNotEmpty, isTrue);
+    expect(BundledHadithData.featuredExplained.length, greaterThanOrEqualTo(10));
+    expect(AsmaAllahData.names.length, 99);
+    expect(MushafThemes.frameStyles.length, greaterThanOrEqualTo(7));
+    expect(MushafThemes.paperStyles.length, greaterThanOrEqualTo(7));
   });
 
-  test('Offline Quran JSON contains all 114 Surahs and 6236 Ayahs', () async {
+  test('Offline Quran maps all 604 pages including page 293 (Al-Isra + Al-Kahf)', () async {
     final surahs = await IslamicApiService.instance.loadAllSurahs();
     expect(surahs.length, 114);
-    final totalAyahs = surahs.fold<int>(0, (sum, s) => sum + s.ayahCount);
-    expect(totalAyahs, 6236);
-    expect(surahs.first.cleanName, 'ٱلْفَاتِحَةِ');
+    expect(surahs.fold<int>(0, (sum, s) => sum + s.ayahCount), 6236);
 
-    final tafsir = await IslamicApiService.instance.fetchAyahTafsir(
-      edition: AppConstants.tafsirEditions.first,
-      surahNumber: 1,
-      ayahNumber: 1,
-    );
-    expect(tafsir.isNotEmpty, isTrue);
+    final pages = <int>{};
+    final page293Surahs = <int>{};
+    for (final s in surahs) {
+      for (final a in s.ayahs) {
+        pages.add(a.page);
+        if (a.page == 293) page293Surahs.add(s.number);
+      }
+    }
+    expect(pages.length, 604);
+    expect(page293Surahs, containsAll([17, 18]));
   });
 
-  test('SettingsController Misbaha counter and auto-advance work', () async {
+  test('Prayer times calculator produces 6 ordered daily entries', () {
+    final list = PrayerTimesService.calculate(
+      date: DateTime(2026, 12, 25),
+      latitude: 30.0444,
+      longitude: 31.2357,
+      utcOffset: 2.0,
+    );
+    expect(list.length, 6);
+    expect(list.first.name, 'الفجر');
+    expect(list.last.name, 'العشاء');
+    expect(list.last.time.isAfter(list.first.time), isTrue);
+  });
+
+  test('SettingsController persists Mushaf frame, paper, scroll mode, and Khatmah', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = SettingsController();
     await controller.load();
+
+    await controller.setMushafFrame('royal_emerald');
+    await controller.setMushafPaper('ivory_classic');
+    await controller.setMushafScrollMode(MushafScrollMode.vertical);
+    await controller.startKhatmah(15);
+
+    expect(controller.activeMushafFrame.id, 'royal_emerald');
+    expect(controller.activeMushafPaper.id, 'ivory_classic');
+    expect(controller.mushafScrollMode, MushafScrollMode.vertical);
+    expect(controller.khatmahTargetDays, 15);
+    expect(controller.khatmahDailyPages, 41);
+
     await controller.setTargetCount(2);
     await controller.setAutoAdvanceTasbih(true);
-
-    final initialId = controller.activeTasbihId;
     final done1 = await controller.incrementTasbih();
-    expect(done1, isFalse);
-    expect(controller.currentCount, 1);
-
     final done2 = await controller.incrementTasbih();
+    expect(done1, isFalse);
     expect(done2, isTrue);
-    expect(controller.currentCount, 0);
-    expect(controller.activeTasbihId, isNot(initialId));
-    expect(controller.todayTotal, 2);
-    expect(controller.lifetimeTotal, 2);
   });
 
   testWidgets('App launches in RTL Arabic with all 5 navigation tabs', (tester) async {

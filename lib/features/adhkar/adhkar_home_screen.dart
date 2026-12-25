@@ -1,13 +1,15 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/arabic_text_utils.dart';
 import '../../data/adhkar_data.dart';
 import '../../data/duas_data.dart';
 import '../../data/ruqyah_data.dart';
 import '../../models/dhikr_model.dart';
+import 'asma_allah_screen.dart';
 import 'dhikr_session_screen.dart';
 
 class AdhkarHomeScreen extends StatefulWidget {
@@ -27,6 +29,7 @@ class AdhkarHomeScreen extends StatefulWidget {
 class _AdhkarHomeScreenState extends State<AdhkarHomeScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  String _query = '';
 
   @override
   void initState() {
@@ -51,6 +54,17 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('الأذكار والرقية والأدعية'),
+        actions: [
+          IconButton(
+            tooltip: 'أسماء الله الحسنى',
+            icon: const Icon(Icons.stars_rounded),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AsmaAllahScreen()),
+              );
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           labelColor: cs.primary,
@@ -68,72 +82,169 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
-          _buildAdhkarTab(cs),
-          _buildRuqyahTab(cs),
-          _buildDuasTab(cs),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'ابحث في جميع الأذكار والرقية والأدعية...',
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: cs.surface,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: cs.outline),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: cs.outline),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
+                _buildAdhkarTab(cs),
+                _buildRuqyahTab(cs),
+                _buildDuasTab(cs),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildAdhkarTab(ColorScheme cs) {
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-      itemCount: AdhkarData.categories.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, idx) {
-        final cat = AdhkarData.categories[idx];
-        return Card(
+    final normQ = ArabicTextUtils.normalize(_query);
+    final categories = normQ.isEmpty
+        ? AdhkarData.categories
+        : AdhkarData.categories.where((c) {
+            return ArabicTextUtils.normalize(c.title).contains(normQ) ||
+                c.items.any((i) => ArabicTextUtils.normalize(i.text).contains(normQ));
+          }).toList();
+
+    final doneCount = widget.settings.completedAdhkarToday.length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      children: [
+        // شريط الإنجاز اليومي + رابط أسماء الله الحسنى
+        Card(
+          color: cs.primaryContainer.withValues(alpha: 0.45),
           child: ListTile(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
+            leading: CircleAvatar(
+              backgroundColor: cs.primary,
+              foregroundColor: Colors.white,
+              child: const Icon(Icons.stars_rounded),
             ),
-            leading: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cs.secondary.withValues(alpha: 0.4)),
-              ),
-              child: Icon(_iconFromName(cat.iconName), color: cs.primary),
-            ),
-            title: Text(
-              cat.title,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            title: const Text(
+              'أسماء الله الحسنى (٩٩ اسماً)',
+              style: TextStyle(fontWeight: FontWeight.w800),
             ),
             subtitle: Text(
-              '${cat.subtitle} • ${AppConstants.toArabicDigits(cat.items.length)} ذكر',
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              'إنجاز الأذكار اليوم: ${AppConstants.toArabicDigits(doneCount)} من ${AppConstants.toArabicDigits(AdhkarData.categories.length)} فئة',
+              style: TextStyle(fontSize: 12, color: cs.primary, fontWeight: FontWeight.w600),
             ),
             trailing: const Icon(Icons.chevron_left_rounded),
             onTap: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => DhikrSessionScreen(
-                    settings: widget.settings,
-                    title: cat.title,
-                    items: cat.items,
-                  ),
-                ),
+                MaterialPageRoute(builder: (_) => const AsmaAllahScreen()),
               );
             },
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 12),
+        ...categories.map((cat) {
+          final isDone =
+              widget.settings.completedAdhkarToday.contains(cat.id);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Card(
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isDone
+                        ? cs.secondary.withValues(alpha: 0.25)
+                        : cs.primaryContainer,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: cs.secondary.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Icon(
+                    isDone ? Icons.check_rounded : _iconFromName(cat.iconName),
+                    color: isDone ? cs.secondary : cs.primary,
+                  ),
+                ),
+                title: Text(
+                  cat.title,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+                subtitle: Text(
+                  isDone
+                      ? 'أتممتها اليوم ✓ • ${AppConstants.toArabicDigits(cat.items.length)} ذكر'
+                      : '${cat.subtitle} • ${AppConstants.toArabicDigits(cat.items.length)} ذكر',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDone ? cs.primary : cs.onSurfaceVariant,
+                    fontWeight: isDone ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => DhikrSessionScreen(
+                        settings: widget.settings,
+                        categoryId: cat.id,
+                        title: cat.title,
+                        items: cat.items,
+                      ),
+                    ),
+                  );
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 
   Widget _buildRuqyahTab(ColorScheme cs) {
+    final normQ = ArabicTextUtils.normalize(_query);
+    final quranItems = normQ.isEmpty
+        ? RuqyahData.quranRuqyah
+        : RuqyahData.quranRuqyah
+            .where((i) => ArabicTextUtils.normalize(i.text).contains(normQ))
+            .toList();
+    final sunnahItems = normQ.isEmpty
+        ? RuqyahData.sunnahRuqyah
+        : RuqyahData.sunnahRuqyah
+            .where((i) => ArabicTextUtils.normalize(i.text).contains(normQ))
+            .toList();
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
         Card(
           color: cs.primaryContainer.withValues(alpha: 0.55),
@@ -164,6 +275,7 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen>
                       MaterialPageRoute(
                         builder: (_) => DhikrSessionScreen(
                           settings: widget.settings,
+                          categoryId: 'ruqyah_full',
                           title: 'جلسة الرقية الشرعية الكاملة',
                           items: const [
                             ...RuqyahData.quranRuqyah,
@@ -180,36 +292,48 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen>
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          'أولاً: الرقية من القرآن الكريم',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800, color: cs.primary),
-        ),
-        const SizedBox(height: 8),
-        ...RuqyahData.quranRuqyah.map((item) => _buildStaticDhikrCard(item, cs)),
-        const SizedBox(height: 16),
-        Text(
-          'ثانياً: الرقية من السنة النبوية المطهرة',
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(fontWeight: FontWeight.w800, color: cs.primary),
-        ),
-        const SizedBox(height: 8),
-        ...RuqyahData.sunnahRuqyah.map((item) => _buildStaticDhikrCard(item, cs)),
+        if (quranItems.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            'أولاً: الرقية من القرآن الكريم',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800, color: cs.primary),
+          ),
+          const SizedBox(height: 8),
+          ...quranItems.map((item) => _buildStaticDhikrCard(item, cs)),
+        ],
+        if (sunnahItems.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            'ثانياً: الرقية من السنة النبوية المطهرة',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800, color: cs.primary),
+          ),
+          const SizedBox(height: 8),
+          ...sunnahItems.map((item) => _buildStaticDhikrCard(item, cs)),
+        ],
       ],
     );
   }
 
   Widget _buildDuasTab(ColorScheme cs) {
+    final normQ = ArabicTextUtils.normalize(_query);
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       itemCount: DuasData.categories.length,
       itemBuilder: (_, idx) {
         final cat = DuasData.categories[idx];
+        final items = normQ.isEmpty
+            ? cat.items
+            : cat.items
+                .where((i) => ArabicTextUtils.normalize(i.text).contains(normQ))
+                .toList();
+        if (items.isEmpty) return const SizedBox.shrink();
+
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Column(
@@ -231,7 +355,7 @@ class _AdhkarHomeScreenState extends State<AdhkarHomeScreen>
                   ],
                 ),
               ),
-              ...cat.items.map(
+              ...items.map(
                 (item) => _buildStaticDhikrCard(item, cs, isDua: true),
               ),
             ],

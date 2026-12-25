@@ -3,8 +3,8 @@ class AppConstants {
   AppConstants._();
 
   static const String appName = 'نور القرآن والسنة';
-  static const String appTagline = 'رفيقك اليومي للقرآن والتفسير والحديث والأذكار';
-  static const String appVersion = '1.0.0';
+  static const String appTagline = 'المصحف الشريف المصوّر والتفسير والحديث والأذكار';
+  static const String appVersion = '2.0.0';
 
   // بيانات مطور التطبيق
   static const String developerName = 'عبده هانى';
