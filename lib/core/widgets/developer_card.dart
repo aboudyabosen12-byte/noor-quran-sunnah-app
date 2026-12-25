@@ -60,18 +60,24 @@ class DeveloperCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 58,
-                height: 58,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: meta.accent.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: meta.accent, width: 1.8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: const Center(
-                  child: Icon(
-                    Icons.code_rounded,
-                    color: Colors.white,
-                    size: 28,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14.2),
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    fit: BoxFit.cover,
                   ),
                 ),
               ),

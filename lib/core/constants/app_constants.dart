@@ -1,10 +1,10 @@
-/// ثوابت تطبيق نور القرآن والسنة (الإصدار 3.0)
+/// ثوابت تطبيق نور القرآن والسنة (الإصدار 4.0)
 class AppConstants {
   AppConstants._();
 
   static const String appName = 'نور القرآن والسنة';
-  static const String appTagline = 'المصحف الشريف المصوّر المطابق للمطبوع والتفسير والحديث والأذكار';
-  static const String appVersion = '3.0.0';
+  static const String appTagline = 'مصحف المدينة ١٥ سطراً أوفلاين والذكر العائم والتفسير والحديث';
+  static const String appVersion = '4.0.0';
 
   // بيانات مطور التطبيق
   static const String developerName = 'عبده هانى';
@@ -19,8 +19,6 @@ class AppConstants {
   static const String hadeethEncBaseUrl = 'https://hadeethenc.com/api/v1';
   static const String fawazHadithCdn =
       'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions';
-  static const String mushafPageCdn =
-      'https://files.quran.app/hafs/madani/width_1260';
   static const String mp3QuranRecitersApi =
       'https://www.mp3quran.net/api/v3/reciters?language=ar';
 

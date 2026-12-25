@@ -41,23 +41,23 @@ jobs:
       - name: Verify & copy APK
         run: |
           ls -lh build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v3.0.0.apk
+          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v4.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v3.0.0-apk
-          path: noor-quran-sunnah-v3.0.0.apk
+          name: noor-quran-sunnah-v4.0.0-apk
+          path: noor-quran-sunnah-v4.0.0.apk
           retention-days: 90
 
       - name: Publish Direct Download Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete v3.0.0 --yes 2>/dev/null || true
-          git tag -f v3.0.0
-          git push -f origin v3.0.0
-          gh release create v3.0.0 noor-quran-sunnah-v3.0.0.apk \
-            --title "نور القرآن والسنة v3.0.0 - المصحف الحقيقي + 215 قارئاً" \
-            --notes "الإصدار 3.0.0: صور صفحات مصحف المدينة الحقيقي (1260×2038 PNG شفاف داخل البرواز الزخرفي القابل للتخصيص مع تحميل الكل أوفلاين)، خط مجمع الملك فهد الرسمي (UthmanicHafs)، فهرس السور والأجزاء مطابق للمصحف المطبوع، وإصلاح مشغل الصوت مع 215+ قارئاً كاملاً من MP3Quran ومشغل مصغّر عائم. تطوير عبده هانى (01003454792)." \
+          gh release delete v4.0.0 --yes 2>/dev/null || true
+          git tag -f v4.0.0
+          git push -f origin v4.0.0
+          gh release create v4.0.0 noor-quran-sunnah-v4.0.0.apk \
+            --title "نور القرآن والسنة v4.0.0 - المصحف الموحد أوفلاين + الذكر العائم + لوجو احترافي" \
+            --notes "الإصدار 4.0.0: (1) لوجو احترافي جديد على أيقونة التطبيق وجميع الشاشات، (2) بطاقة ذكر عائمة حقيقية فوق جميع التطبيقات بخط أميري فاخر مع زر إغلاق X وإمكانية السحب للأسفل للإخفاء الفوري وزر نسخ، (3) مصحف موحد واحد مطابق لمصحف المدينة 15 سطراً × 604 صفحات يعمل أوفلاين 100% بخط مجمع الملك فهد الرسمي (UthmanicHafs) مع برواز زخرفي وأرضية قابلة للتخصيص وتقليب عرضي RTL وطولي ولمس الكلمة للتفسير، (4) 215+ قارئاً كاملاً من MP3Quran. تطوير عبده هانى (01003454792)." \
             --latest

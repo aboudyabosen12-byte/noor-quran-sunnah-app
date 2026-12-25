@@ -1,15 +1,56 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/overlay_bridge.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/widgets/islamic_card.dart';
 import '../../data/adhkar_data.dart';
 
-/// شاشة التحكم الكامل في تنبيهات الأذكار على شاشة الجوال
-class DhikrAlertsScreen extends StatelessWidget {
+/// شاشة التحكم الكامل في تنبيهات الأذكار والبطاقة العائمة فوق التطبيقات
+class DhikrAlertsScreen extends StatefulWidget {
   final SettingsController settings;
 
   const DhikrAlertsScreen({super.key, required this.settings});
+
+  @override
+  State<DhikrAlertsScreen> createState() => _DhikrAlertsScreenState();
+}
+
+class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
+    with WidgetsBindingObserver {
+  bool _canDrawOverlay = false;
+  bool _checkingOverlay = true;
+
+  SettingsController get settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshOverlayStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshOverlayStatus();
+    }
+  }
+
+  Future<void> _refreshOverlayStatus() async {
+    final allowed = await OverlayBridge.canDrawOverlays();
+    if (!mounted) return;
+    setState(() {
+      _canDrawOverlay = allowed;
+      _checkingOverlay = false;
+    });
+  }
 
   String _formatInterval(int mins) {
     if (mins == 1) return 'كل دقيقة';
@@ -38,6 +79,127 @@ class DhikrAlertsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
         children: [
+          // بطاقة صلاحية الظهور العائم فوق التطبيقات
+          Card(
+            color: _canDrawOverlay
+                ? const Color(0xFF0E6E54).withValues(alpha: 0.10)
+                : const Color(0xFFD4AF5A).withValues(alpha: 0.16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                color: _canDrawOverlay
+                    ? const Color(0xFF0E6E54).withValues(alpha: 0.45)
+                    : const Color(0xFFD4AF5A),
+                width: 1.4,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (_canDrawOverlay
+                                  ? const Color(0xFF0E6E54)
+                                  : const Color(0xFFB8862B))
+                              .withValues(alpha: 0.18),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _canDrawOverlay
+                              ? Icons.layers_rounded
+                              : Icons.layers_clear_rounded,
+                          color: _canDrawOverlay
+                              ? const Color(0xFF0E6E54)
+                              : const Color(0xFF8C6214),
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'الذكر العائم فوق التطبيقات',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _checkingOverlay
+                                  ? 'جاري التحقق من الصلاحية...'
+                                  : _canDrawOverlay
+                                      ? 'مفعّل ✓ • يظهر فوق جميع التطبيقات'
+                                      : 'يحتاج تفعيل إذن «الظهور فوق التطبيقات الأخرى»',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: _canDrawOverlay
+                                    ? const Color(0xFF0E6E54)
+                                    : const Color(0xFF8C6214),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _canDrawOverlay
+                              ? const Color(0xFF0E6E54)
+                              : const Color(0xFFB8862B),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _canDrawOverlay ? 'مفعّل' : 'غير مفعّل',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'تظهر بطاقة ذكر فاخرة بخط أميري مباشر فوق أي تطبيق تستخدمه (واتساب، فيسبوك، يوتيوب...) وتحتوي على زر ✕ للإغلاق وإمكانية السحب للأسفل للإخفاء الفوري وزر نسخ الذكر.',
+                    style: TextStyle(fontSize: 12.5, height: 1.6),
+                  ),
+                  const SizedBox(height: 12),
+                  if (!_canDrawOverlay)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0E6E54),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () async {
+                        await OverlayBridge.requestOverlayPermission();
+                      },
+                      icon: const Icon(Icons.security_rounded),
+                      label: const Text('تفعيل الظهور العائم فوق التطبيقات'),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: _refreshOverlayStatus,
+                      icon: const Icon(Icons.verified_rounded, size: 18),
+                      label: const Text('تحديث حالة الصلاحية'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           IslamicHeroCard(
             palette: s.palette,
             padding: const EdgeInsets.all(18),
@@ -109,7 +271,7 @@ class DhikrAlertsScreen extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.flash_on_rounded),
-                  label: const Text('اختبر ظهور الذكر على الشاشة الآن'),
+                  label: const Text('اختبر البطاقة العائمة على الشاشة الآن'),
                 ),
               ],
             ),

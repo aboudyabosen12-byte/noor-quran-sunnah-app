@@ -85,8 +85,29 @@ class HomeScreen extends StatelessWidget {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.auto_awesome_rounded, color: cs.secondary, size: 22),
-            const SizedBox(width: 8),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: cs.secondary, width: 1.4),
+                boxShadow: [
+                  BoxShadow(
+                    color: cs.secondary.withValues(alpha: 0.25),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8.5),
+                child: Image.asset(
+                  'assets/images/app_logo.png',
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
             const Text(AppConstants.appName),
           ],
         ),
@@ -210,7 +231,7 @@ class HomeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'المصحف الشريف المصوّر (٦٠٤ صفحات)',
+                              'مصحف المدينة ١٥ سطراً • ٦٠٤ صفحات أوفلاين',
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 11.5,
@@ -338,8 +359,8 @@ class HomeScreen extends StatelessWidget {
             childAspectRatio: 1.28,
             children: [
               _QuickSectionCard(
-                title: 'المصحف المصوّر',
-                subtitle: '٦٠٤ صفحات بالزخارف',
+                title: 'المصحف الشريف',
+                subtitle: '١٥ سطراً أوفلاين بالزخارف',
                 icon: Icons.menu_book_rounded,
                 color: cs.primary,
                 onTap: () => _openMushaf(context),

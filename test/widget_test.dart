@@ -43,10 +43,10 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v3.0.0 version match', () {
+  test('Developer info and v4.0.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '3.0.0');
+    expect(AppConstants.appVersion, '4.0.0');
   });
 
   test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
@@ -56,7 +56,23 @@ void main() {
     expect(reciters.first.surahUrl(114).endsWith('/114.mp3'), isTrue);
   });
 
-  test('Rich offline datasets and v3.0.0 themes are complete', () {
+  test('Offline 15-line Madinah Mushaf layout covers all 604 pages accurately', () async {
+    final layouts = await IslamicApiService.instance.loadMushafPageLayouts();
+    expect(layouts.length, 604);
+
+    final page293 = layouts[293]!;
+    expect(page293.surahStarts.length, 1);
+    expect(page293.surahStarts.first.surahNumber, 18);
+    expect(page293.surahStarts.first.firstTextLine, 12);
+    expect(page293.lines.containsKey(10), isFalse);
+    expect(page293.lines.containsKey(11), isFalse);
+    expect(page293.lines.containsKey(12), isTrue);
+
+    final page604 = layouts[604]!;
+    expect(page604.surahStarts.map((s) => s.surahNumber).toList(), [112, 113, 114]);
+  });
+
+  test('Rich offline datasets and v4.0.0 themes are complete', () {
     expect(TasbihatData.allTasbihat.length, greaterThanOrEqualTo(35));
     expect(AdhkarData.categories.length, greaterThanOrEqualTo(8));
     expect(RuqyahData.quranRuqyah.isNotEmpty, isTrue);
@@ -110,7 +126,6 @@ void main() {
     expect(controller.activeMushafFrame.id, 'royal_emerald');
     expect(controller.activeMushafPaper.id, 'ivory_classic');
     expect(controller.mushafScrollMode, MushafScrollMode.vertical);
-    expect(controller.usePrintedMushafImages, isTrue);
     expect(controller.mushafFontFamily, 'UthmanicHafs');
     expect(controller.khatmahTargetDays, 15);
     expect(controller.khatmahDailyPages, 41);

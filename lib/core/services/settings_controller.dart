@@ -19,12 +19,11 @@ class SettingsController extends ChangeNotifier {
   double quranFontSize = 24.5;
   double generalFontSize = 18;
 
-  // تخصيص المصحف المطبوع (صورة المصحف الحقيقية، البرواز، الأرضية، اتجاه التقليب، الخط)
+  // تخصيص المصحف المطبوع الموحد (البرواز، الأرضية، اتجاه التقليب، الخط)
   String mushafFrameId = MushafThemes.frameStyles.first.id;
   String mushafPaperId = MushafThemes.paperStyles.first.id;
   MushafScrollMode mushafScrollMode = MushafScrollMode.horizontal;
   String mushafFontFamily = 'UthmanicHafs';
-  bool usePrintedMushafImages = true;
   int lastMushafPage = 1;
 
   // ختمة القرآن الكريم
@@ -137,7 +136,6 @@ class SettingsController extends ChangeNotifier {
     mushafScrollMode = MushafScrollMode
         .values[scrollIdx.clamp(0, MushafScrollMode.values.length - 1)];
     mushafFontFamily = p.getString('mushaf_font_family') ?? 'UthmanicHafs';
-    usePrintedMushafImages = p.getBool('use_printed_mushaf_images') ?? true;
     lastMushafPage = (p.getInt('last_mushaf_page') ?? 1).clamp(1, 604);
 
     // الختمة
@@ -293,12 +291,6 @@ class SettingsController extends ChangeNotifier {
   Future<void> setMushafFontFamily(String family) async {
     mushafFontFamily = family;
     await _prefs?.setString('mushaf_font_family', family);
-    notifyListeners();
-  }
-
-  Future<void> setUsePrintedMushafImages(bool value) async {
-    usePrintedMushafImages = value;
-    await _prefs?.setBool('use_printed_mushaf_images', value);
     notifyListeners();
   }
 

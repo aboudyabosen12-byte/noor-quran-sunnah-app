@@ -143,22 +143,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         }).toList(),
                       ),
                       const SizedBox(height: 14),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text(
-                          'عرض صور المصحف المدني الحقيقي',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        subtitle: const Text(
-                          'مطابقة 100% للمصحف المطبوع مع تلوين الحبر والأرضية',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        value: s.usePrintedMushafImages,
-                        onChanged: s.setUsePrintedMushafImages,
-                      ),
-                      const SizedBox(height: 8),
                       const Text(
-                        'نوع خط المصحف الشريف (الوضع النصي والتفسير)',
+                        'نوع خط المصحف الشريف والتفسير',
                         style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 6),

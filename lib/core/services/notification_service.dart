@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 import '../../data/adhkar_data.dart';
+import 'overlay_bridge.dart';
 
 const String kDhikrPeriodicTaskName = 'noor_dhikr_periodic_alert';
 const String kDhikrChannelId = 'noor_dhikr_heads_up_channel';
@@ -179,6 +180,14 @@ class NotificationService {
     _inAppTimer = null;
 
     if (!enabled) {
+      await OverlayBridge.scheduleOverlayAlerts(
+        enabled: false,
+        intervalMinutes: intervalMinutes,
+        quietEnabled: quietEnabled,
+        quietStart: quietStartHour,
+        quietEnd: quietEndHour,
+        dhikrs: const [],
+      );
       if (!kIsWeb) {
         try {
           await _plugin.cancelAll();
@@ -191,6 +200,16 @@ class NotificationService {
     final safeMinutes = intervalMinutes.clamp(1, 240);
     final pool = AdhkarData.allAlertDhikrs(groups);
     final random = Random();
+
+    // 0) جدولة الذكر العائم فوق التطبيقات على أندرويد (Native AlarmManager + WindowManager)
+    await OverlayBridge.scheduleOverlayAlerts(
+      enabled: true,
+      intervalMinutes: safeMinutes,
+      quietEnabled: quietEnabled,
+      quietStart: quietStartHour,
+      quietEnd: quietEndHour,
+      dhikrs: pool,
+    );
 
     // 1) تنبيه عائم داخل التطبيق كل مدة يحددها المستخدم
     _inAppTimer = Timer.periodic(Duration(minutes: safeMinutes), (_) {
@@ -248,7 +267,7 @@ class NotificationService {
     } catch (_) {}
   }
 
-  /// اختبار إشعار ذكر على الشاشة فوراً (داخل التطبيق + إشعار النظام)
+  /// اختبار إشعار ذكر على الشاشة فوراً (بطاقة عائمة فوق التطبيقات + داخل التطبيق + إشعار النظام)
   Future<void> triggerTestAlert({
     required List<String> groups,
     required bool sound,
@@ -257,8 +276,13 @@ class NotificationService {
     final pool = AdhkarData.allAlertDhikrs(groups);
     final dhikr = pool[Random().nextInt(pool.length)];
 
-    // شريط عائم داخل التطبيق فوراً
-    _inAppDhikrController.add(dhikr);
+    // محاولة إظهار البطاقة العائمة الأصلية فوق جميع التطبيقات إن تم منح الصلاحية
+    final shownNative = await OverlayBridge.showOverlayNow(dhikr);
+
+    // شريط عائم داخل التطبيق أيضاً كخيار فوري مضمون
+    if (!shownNative) {
+      _inAppDhikrController.add(dhikr);
+    }
 
     if (kIsWeb) return;
     try {
