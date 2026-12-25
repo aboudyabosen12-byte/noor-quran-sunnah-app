@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/hijri_date_service.dart';
 import '../../core/services/islamic_api_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/prayer_times_service.dart';
@@ -73,11 +74,12 @@ class HomeScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final dailyHadith = BundledHadithData.featuredExplained[
         DateTime.now().day % BundledHadithData.featuredExplained.length];
+    final now = DateTime.now();
+    final hijri = HijriDateService.fromGregorian(now);
     final nextPrayer = PrayerTimesService.nextPrayer(
-      now: DateTime.now(),
+      now: now,
       latitude: settings.latitude,
       longitude: settings.longitude,
-      utcOffset: settings.utcOffsetHours,
     );
 
     return Scaffold(
@@ -202,12 +204,45 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PrayerTimesScreen(settings: settings),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${hijri.formatArabic()}  •  ${HijriDate.formatGregorianArabic(now, includeWeekday: false)}',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 const Text(
                   '﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾',
                   style: TextStyle(
-                    fontFamily: 'ScheherazadeNew',
-                    fontSize: 27,
+                    fontFamily: 'AmiriQuran',
+                    fontSize: 24,
                     color: Colors.white,
                     height: 1.5,
                   ),
@@ -231,7 +266,7 @@ class HomeScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'مصحف المدينة ١٥ سطراً • ٦٠٤ صفحات أوفلاين',
+                              'مصحف المدينة QCF4 • ٦٠٤ صفحات أوفلاين',
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 11.5,

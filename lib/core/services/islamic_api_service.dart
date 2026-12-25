@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../../models/hadith_model.dart';
-import '../../models/mushaf_page_model.dart';
 import '../../models/surah_model.dart';
 import '../constants/app_constants.dart';
 import 'cache_service.dart';
@@ -17,24 +16,7 @@ class IslamicApiService {
   List<SurahModel>? _surahsCache;
   Map<String, List<String>>? _muyassarCache;
   List<ReciterInfo>? _recitersCache;
-  Map<int, MushafPageLayout>? _mushafLinesCache;
   final Map<String, List<BookHadith>> _bookMemoryCache = {};
-
-  /// تحميل تخطيط الـ 15 سطراً الدقيق لجميع صفحات المصحف المدني الـ 604 أوفلاين
-  Future<Map<int, MushafPageLayout>> loadMushafPageLayouts() async {
-    if (_mushafLinesCache != null) return _mushafLinesCache!;
-    final raw = await rootBundle.loadString('assets/data/mushaf_lines.json');
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
-    final map = <int, MushafPageLayout>{};
-    decoded.forEach((key, value) {
-      final pageNum = int.tryParse(key);
-      if (pageNum != null && value is Map<String, dynamic>) {
-        map[pageNum] = MushafPageLayout.fromJson(pageNum, value);
-      }
-    });
-    _mushafLinesCache = map;
-    return map;
-  }
 
   /// تحميل قائمة الـ 215 قارئاً كاملاً (114 سورة) من MP3Quran المدمجة أوفلاين
   Future<List<ReciterInfo>> loadAllReciters() async {

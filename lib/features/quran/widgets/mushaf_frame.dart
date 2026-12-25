@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/mushaf_style.dart';
 
-/// إطار المصحف الشريف المطبوع بكامل زخارفه الهندسية والنباتية
-/// يدعم تغيير لون البرواز ولون أرضية الصفحة لحظياً
+/// إطار المصحف الشريف المطابق للمصحف المطبوع (برواز مسنن عريض ملوّن + أرضية نقية + ترويسة علوية نظيفة خارج الإطار + رقم صفحة بالأسفل)
 class MushafOrnateFrame extends StatelessWidget {
   final Widget child;
   final MushafFrameStyle frame;
@@ -31,110 +30,88 @@ class MushafOrnateFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderBandColor =
-        paper.isDark ? frame.dark.withValues(alpha: 0.72) : frame.primary;
-    final cartoucheBg =
-        paper.isDark ? Color.lerp(paper.background, frame.primary, 0.18)! : Colors.white;
-    final cartoucheText = paper.isDark ? paper.textColor : frame.dark;
+    final borderColor =
+        paper.isDark ? frame.dark.withValues(alpha: 0.78) : frame.primary;
+    final headerInk = paper.isDark ? paper.textColor : const Color(0xFF141517);
 
     return Container(
       color: paper.background,
-      child: Stack(
+      child: Column(
         children: [
-          // البرواز الزخرفي المحيط بكامل الصفحة
-          Positioned.fill(
+          // الترويسة العلوية النظيفة خارج الإطار (يمين: الجزء/الحزب | وسط ويسار: أسماء السور)
+          GestureDetector(
+            onTap: onHeaderTap,
+            behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 14, 6, 14),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 3),
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Row(
+                  children: [
+                    Text(
+                      juzTitle,
+                      style: TextStyle(
+                        fontFamily: 'Amiri',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: headerInk,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        surahTitle,
+                        textAlign: TextAlign.left,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: headerInk,
+                          height: 1.15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // البرواز الزخرفي المسنن العريض المحيط بصفحة المصحف
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: CustomPaint(
-                painter: _MushafBorderPainter(
-                  primary: borderBandColor,
-                  secondary: frame.secondary,
-                  dark: paper.isDark ? frame.secondary.withValues(alpha: 0.7) : frame.dark,
+                painter: _ScallopedMushafFramePainter(
+                  bandColor: borderColor,
                   paperBg: paper.background,
                 ),
-              ),
-            ),
-          ),
-
-          // المحتوى الداخلي للصفحة
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 34, 24, 34),
-            child: child,
-          ),
-
-          // الشريط العلوي (يمين: الجزء | يسار: اسم السورة)
-          Positioned(
-            top: 2,
-            left: 22,
-            right: 22,
-            child: GestureDetector(
-              onTap: onHeaderTap,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _FrameCartouche(
-                    text: juzTitle,
-                    bg: cartoucheBg,
-                    border: paper.isDark ? frame.secondary : frame.dark,
-                    textColor: cartoucheText,
-                  ),
-                  _FrameCartouche(
-                    text: surahTitle,
-                    bg: cartoucheBg,
-                    border: paper.isDark ? frame.secondary : frame.dark,
-                    textColor: cartoucheText,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // وسم ربع الحزب إن وجد
-          if (sideLabel != null && sideLabel!.isNotEmpty)
-            Positioned(
-              left: 4,
-              top: 120,
-              child: RotatedBox(
-                quarterTurns: 3,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: cartoucheBg,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: paper.isDark ? frame.secondary : frame.dark,
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    sideLabel!,
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w800,
-                      color: cartoucheText,
-                    ),
-                  ),
+                child: Padding(
+                  // مسافة الإطار + الهامش الأبيض الداخلي المريح للعين
+                  padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+                  child: child,
                 ),
               ),
             ),
+          ),
 
-          // الشريط السفلي (رقم الصفحة)
-          Positioned(
-            bottom: 2,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: GestureDetector(
-                onTap: onPageTap,
-                child: _FrameCartouche(
-                  text: AppConstants.toArabicDigits(pageNumber),
-                  bg: cartoucheBg,
-                  border: paper.isDark ? frame.secondary : frame.dark,
-                  textColor: cartoucheText,
-                  minWidth: 66,
-                  fontSize: 13,
+          // رقم الصفحة النظيف أسفل الإطار تماماً مثل المصحف المطبوع
+          GestureDetector(
+            onTap: onPageTap,
+            behavior: HitTestBehavior.opaque,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 3, bottom: 3),
+              child: Text(
+                AppConstants.toArabicDigits(pageNumber),
+                style: TextStyle(
+                  fontFamily: 'Amiri',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: headerInk,
+                  height: 1.1,
                 ),
               ),
             ),
@@ -145,135 +122,109 @@ class MushafOrnateFrame extends StatelessWidget {
   }
 }
 
-class _FrameCartouche extends StatelessWidget {
-  final String text;
-  final Color bg;
-  final Color border;
-  final Color textColor;
-  final double minWidth;
-  final double fontSize;
-
-  const _FrameCartouche({
-    required this.text,
-    required this.bg,
-    required this.border,
-    required this.textColor,
-    this.minWidth = 88,
-    this.fontSize = 11.5,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: BoxConstraints(minWidth: minWidth),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: border.withValues(alpha: 0.14),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontFamily: 'Amiri',
-          fontSize: fontSize + 1.5,
-          fontWeight: FontWeight.w700,
-          color: textColor,
-          height: 1.25,
-        ),
-      ),
-    );
-  }
-}
-
-/// ترويسة السورة المزخرفة داخل صفحة المصحف (مطابقة للمصحف المطبوع تماماً)
+/// شريط عنوان السورة المطابق للمصحف المطبوع:
+/// شريط ملوّن عريض مع خرطوشة بيضاء مزخرفة في المنتصف وبداخلها اسم السورة بخط عثمان طه (QCF4_QBSML)
 class MushafSurahBanner extends StatelessWidget {
   final String surahName;
-  final String revelationLabel;
-  final int ayahCount;
+  final String? qcf4HeaderChar;
+  final String? revelationLabel;
+  final int? ayahCount;
   final MushafFrameStyle frame;
   final MushafPaperStyle paper;
+  final double height;
 
   const MushafSurahBanner({
     super.key,
     required this.surahName,
-    required this.revelationLabel,
-    required this.ayahCount,
+    this.qcf4HeaderChar,
+    this.revelationLabel,
+    this.ayahCount,
     required this.frame,
     required this.paper,
+    this.height = 38,
   });
 
   @override
   Widget build(BuildContext context) {
-    final centerBg = paper.isDark
-        ? Color.lerp(paper.background, frame.primary, 0.22)!
-        : Colors.white;
-    final textColor = paper.isDark ? paper.textColor : frame.dark;
+    final ribbonColor =
+        paper.isDark ? frame.dark.withValues(alpha: 0.90) : frame.primary;
+    final cartoucheBg = paper.isDark ? paper.background : Colors.white;
+    final inkColor = paper.isDark ? paper.textColor : const Color(0xFF0A0B0D);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      height: 44,
+    return SizedBox(
+      height: height,
+      width: double.infinity,
       child: CustomPaint(
-        painter: _SurahBannerPainter(
-          primary: paper.isDark ? frame.dark.withValues(alpha: 0.85) : frame.primary,
-          secondary: frame.secondary,
-          dark: paper.isDark ? frame.secondary : frame.dark,
+        painter: _PrintedSurahRibbonPainter(
+          ribbonColor: ribbonColor,
+          cartoucheBg: cartoucheBg,
+          accentColor: frame.secondary,
         ),
         child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-            decoration: BoxDecoration(
-              color: centerBg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: paper.isDark ? frame.secondary : frame.dark,
-                width: 1.1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  revelationLabel,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: paper.mutedText,
+          child: qcf4HeaderChar != null && qcf4HeaderChar!.isNotEmpty
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                      qcf4HeaderChar!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'QCF4_QBSML',
+                        fontSize: height * 0.88,
+                        color: inkColor,
+                        height: 1.0,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Text(
+                )
+              : Text(
                   surahName,
                   style: TextStyle(
-                    fontFamily: 'Amiri',
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                    height: 1.15,
+                    fontFamily: 'AmiriQuran',
+                    fontSize: height * 0.48,
+                    color: inkColor,
+                    height: 1.1,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '${AppConstants.toArabicDigits(ayahCount)} آية',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: paper.mutedText,
-                  ),
-                ),
-              ],
+        ),
+      ),
+    );
+  }
+}
+
+/// وسم رقم الآية الزخرفي الممتلئ (مطابق للمصحف السماوي والبيج تماماً)
+class MushafAyahRosette extends StatelessWidget {
+  final int ayahNumber;
+  final Color fillColor;
+  final Color textColor;
+  final double size;
+
+  const MushafAyahRosette({
+    super.key,
+    required this.ayahNumber,
+    required this.fillColor,
+    required this.textColor,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size * 1.1,
+      child: CustomPaint(
+        painter: _ScallopedRosettePainter(fillColor: fillColor),
+        child: Center(
+          child: Text(
+            AppConstants.toArabicDigits(ayahNumber),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: size * (ayahNumber >= 100 ? 0.34 : 0.44),
+              fontWeight: FontWeight.w800,
+              color: textColor,
+              height: 1.0,
             ),
           ),
         ),
@@ -298,42 +249,77 @@ class MushafMiniPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 178,
+      height: 196,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: MushafOrnateFrame(
           frame: frame,
           paper: paper,
-          juzTitle: 'الجزء الخامس عشر',
-          surahTitle: 'سورة الكهف',
-          pageNumber: 293,
+          juzTitle: 'الجزء الثلاثون',
+          surahTitle: 'سورة الإخلاص',
+          pageNumber: 604,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               MushafSurahBanner(
-                surahName: 'سُورَةُ الكَهْفِ',
-                revelationLabel: 'مكية',
-                ayahCount: 110,
+                surahName: 'سُورَةُ الإِخْلَاصِ',
                 frame: frame,
                 paper: paper,
+                height: 30,
               ),
+              const SizedBox(height: 6),
               Text(
                 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
                 style: TextStyle(
-                  fontFamily: fontFamily,
-                  fontSize: 17,
-                  color: paper.textColor,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'ٱلْحَمْدُ لِلَّهِ ٱلَّذِىٓ أَنزَلَ عَلَىٰ عَبْدِهِ ٱلْكِتَٰبَ ﴿١﴾',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: fontFamily,
+                  fontFamily: 'AmiriQuran',
                   fontSize: 15,
                   color: paper.textColor,
-                  height: 1.5,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      'قُلْ هُوَ ٱللَّهُ أَحَدٌ',
+                      style: TextStyle(
+                        fontFamily: 'AmiriQuran',
+                        fontSize: 15.5,
+                        color: paper.textColor,
+                      ),
+                    ),
+                    MushafAyahRosette(
+                      ayahNumber: 1,
+                      fillColor: paper.isDark
+                          ? frame.dark.withValues(alpha: 0.9)
+                          : frame.badgeBg,
+                      textColor:
+                          paper.isDark ? paper.textColor : const Color(0xFF0E1012),
+                      size: 19,
+                    ),
+                    Text(
+                      'ٱللَّهُ ٱلصَّمَدُ',
+                      style: TextStyle(
+                        fontFamily: 'AmiriQuran',
+                        fontSize: 15.5,
+                        color: paper.textColor,
+                      ),
+                    ),
+                    MushafAyahRosette(
+                      ayahNumber: 2,
+                      fillColor: paper.isDark
+                          ? frame.dark.withValues(alpha: 0.9)
+                          : frame.badgeBg,
+                      textColor:
+                          paper.isDark ? paper.textColor : const Color(0xFF0E1012),
+                      size: 19,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -344,184 +330,178 @@ class MushafMiniPreview extends StatelessWidget {
   }
 }
 
-class _MushafBorderPainter extends CustomPainter {
-  final Color primary;
-  final Color secondary;
-  final Color dark;
+/// رسّام البرواز المسنن العريض المطابق للصورتين المرجعيتين
+class _ScallopedMushafFramePainter extends CustomPainter {
+  final Color bandColor;
   final Color paperBg;
 
-  _MushafBorderPainter({
-    required this.primary,
-    required this.secondary,
-    required this.dark,
+  _ScallopedMushafFramePainter({
+    required this.bandColor,
     required this.paperBg,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const band = 12.0;
-    final outerRect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final innerRect = outerRect.deflate(band);
+    const outerInset = 4.0;
+    const bandWidth = 14.0;
+    const toothDepth = 3.6;
+    const toothStep = 14.0;
 
-    // شريط الإطار الخارجي الملوّن
-    final bandPath = Path()
-      ..addRRect(RRect.fromRectAndRadius(outerRect, const Radius.circular(6)))
-      ..addRRect(RRect.fromRectAndRadius(innerRect, const Radius.circular(3)))
-      ..fillType = PathFillType.evenOdd;
-    canvas.drawPath(bandPath, Paint()..color = primary.withValues(alpha: 0.24));
+    final path = Path();
+    final left = outerInset;
+    final top = outerInset;
+    final right = size.width - outerInset;
+    final bottom = size.height - outerInset;
 
-    // خط خارجي مزدوج داكن
-    final darkPaint = Paint()
-      ..color = dark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-    final thinPaint = Paint()
-      ..color = dark.withValues(alpha: 0.72)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outerRect, const Radius.circular(6)),
-      darkPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outerRect.deflate(2.5), const Radius.circular(5)),
-      thinPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(innerRect, const Radius.circular(3)),
-      darkPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(innerRect.deflate(2.5), const Radius.circular(2)),
-      thinPaint,
-    );
-
-    // زخرفة هندسية متكررة داخل الإطار (أفقياً ورأسياً)
-    final motifFill = Paint()..color = primary.withValues(alpha: 0.85);
-    final motifAccent = Paint()..color = secondary;
-    final motifStroke = Paint()
-      ..color = dark.withValues(alpha: 0.7)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.7;
-
-    const step = 18.0;
-    // الأعلى والأسفل
-    for (double x = band + 10; x < size.width - band - 6; x += step) {
-      _drawDiamond(canvas, Offset(x, band / 2), 4.0, motifFill, motifAccent, motifStroke);
-      _drawDiamond(
-          canvas, Offset(x, size.height - band / 2), 4.0, motifFill, motifAccent, motifStroke);
+    // الحافة الخارجية المسننة بنقوش متناسقة (أعلى → يمين → أسفل → يسار)
+    path.moveTo(left, top);
+    for (double x = left; x < right; x += toothStep) {
+      final mid = (x + toothStep / 2).clamp(left, right);
+      final end = (x + toothStep).clamp(left, right);
+      path.lineTo(mid, top - toothDepth);
+      path.lineTo(end, top);
     }
-    // اليمين واليسار
-    for (double y = band + 10; y < size.height - band - 6; y += step) {
-      _drawDiamond(canvas, Offset(band / 2, y), 4.0, motifFill, motifAccent, motifStroke);
-      _drawDiamond(
-          canvas, Offset(size.width - band / 2, y), 4.0, motifFill, motifAccent, motifStroke);
+    for (double y = top; y < bottom; y += toothStep) {
+      final mid = (y + toothStep / 2).clamp(top, bottom);
+      final end = (y + toothStep).clamp(top, bottom);
+      path.lineTo(right + toothDepth, mid);
+      path.lineTo(right, end);
     }
-
-    // ورود الزوايا الأربع المزخرفة
-    for (final corner in [
-      const Offset(band / 2, band / 2),
-      Offset(size.width - band / 2, band / 2),
-      Offset(band / 2, size.height - band / 2),
-      Offset(size.width - band / 2, size.height - band / 2),
-    ]) {
-      canvas.drawCircle(corner, 6.2, Paint()..color = paperBg);
-      canvas.drawCircle(corner, 5.4, motifFill);
-      canvas.drawCircle(corner, 2.5, motifAccent);
-      canvas.drawCircle(corner, 5.4, motifStroke);
+    for (double x = right; x > left; x -= toothStep) {
+      final mid = (x - toothStep / 2).clamp(left, right);
+      final end = (x - toothStep).clamp(left, right);
+      path.lineTo(mid, bottom + toothDepth);
+      path.lineTo(end, bottom);
     }
-  }
+    for (double y = bottom; y > top; y -= toothStep) {
+      final mid = (y - toothStep / 2).clamp(top, bottom);
+      final end = (y - toothStep).clamp(top, bottom);
+      path.lineTo(left - toothDepth, mid);
+      path.lineTo(left, end);
+    }
+    path.close();
 
-  void _drawDiamond(
-    Canvas canvas,
-    Offset center,
-    double r,
-    Paint fill,
-    Paint accent,
-    Paint stroke,
-  ) {
-    final p = Path()
-      ..moveTo(center.dx, center.dy - r)
-      ..lineTo(center.dx + r * 0.9, center.dy)
-      ..lineTo(center.dx, center.dy + r)
-      ..lineTo(center.dx - r * 0.9, center.dy)
-      ..close();
-    canvas.drawPath(p, fill);
-    canvas.drawPath(p, stroke);
-    canvas.drawCircle(center, r * 0.32, accent);
+    // تعبئة البرواز الخارجي باللون المختار (سماوي / بيج / زمردي...)
+    canvas.drawPath(path, Paint()..color = bandColor);
+
+    // المستطيل الداخلي النقي للقراءة
+    final innerRect = Rect.fromLTRB(
+      left + bandWidth,
+      top + bandWidth,
+      right - bandWidth,
+      bottom - bandWidth,
+    );
+    canvas.drawRect(innerRect, Paint()..color = paperBg);
+
+    // خط فاصل رقيق وناعم حول مساحة القراءة
+    canvas.drawRect(
+      innerRect,
+      Paint()
+        ..color = bandColor.withValues(alpha: 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _MushafBorderPainter oldDelegate) =>
-      oldDelegate.primary != primary ||
-      oldDelegate.secondary != secondary ||
-      oldDelegate.dark != dark ||
-      oldDelegate.paperBg != paperBg;
+  bool shouldRepaint(covariant _ScallopedMushafFramePainter oldDelegate) =>
+      oldDelegate.bandColor != bandColor || oldDelegate.paperBg != paperBg;
 }
 
-class _SurahBannerPainter extends CustomPainter {
-  final Color primary;
-  final Color secondary;
-  final Color dark;
+/// رسّام شريط السورة المطابق للصورتين المرجعيتين:
+/// شريط كامل ملوّن + خرطوشة بيضاء مدبّبة الأطراف في الوسط
+class _PrintedSurahRibbonPainter extends CustomPainter {
+  final Color ribbonColor;
+  final Color cartoucheBg;
+  final Color accentColor;
 
-  _SurahBannerPainter({
-    required this.primary,
-    required this.secondary,
-    required this.dark,
+  _PrintedSurahRibbonPainter({
+    required this.ribbonColor,
+    required this.cartoucheBg,
+    required this.accentColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(0, 4, size.width, size.height - 8);
-    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(8));
+    final vPad = size.height * 0.14;
+    final ribbonRect = Rect.fromLTRB(0, vPad, size.width, size.height - vPad);
+    canvas.drawRect(ribbonRect, Paint()..color = ribbonColor);
 
-    // خلفية الشريط
-    canvas.drawRRect(rrect, Paint()..color = primary.withValues(alpha: 0.24));
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = dark
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+    // خطوط تجميلية دقيقة أعلى وأسفل الشريط
+    final linePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.45)
+      ..strokeWidth = 0.9;
+    canvas.drawLine(
+      Offset(0, ribbonRect.top + 2.5),
+      Offset(size.width, ribbonRect.top + 2.5),
+      linePaint,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.deflate(2.5), const Radius.circular(6)),
-      Paint()
-        ..color = primary.withValues(alpha: 0.8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8,
+    canvas.drawLine(
+      Offset(0, ribbonRect.bottom - 2.5),
+      Offset(size.width, ribbonRect.bottom - 2.5),
+      linePaint,
     );
 
-    // زخارف نجمية على الجانبين
-    final starFill = Paint()..color = primary.withValues(alpha: 0.85);
-    final accent = Paint()..color = secondary;
+    // الخرطوشة البيضاء المزخرفة في المنتصف (أقواس متماثلة + رأس مدبب)
+    final cx = size.width / 2;
     final cy = size.height / 2;
+    final halfW = (size.width * 0.28).clamp(80.0, 128.0);
+    final halfH = size.height * 0.44;
+    final tipW = halfW + 18;
 
-    for (double x = 14; x < size.width - 10; x += 18) {
-      final distFromCenter = (x - size.width / 2).abs();
-      if (distFromCenter < 76) continue;
-      final path = Path();
-      for (var i = 0; i < 8; i++) {
-        final a = i * math.pi / 4;
-        final rr = i.isEven ? 6.5 : 3.2;
-        final px = x + rr * math.cos(a);
-        final py = cy + rr * math.sin(a);
-        if (i == 0) {
-          path.moveTo(px, py);
-        } else {
-          path.lineTo(px, py);
-        }
-      }
-      path.close();
-      canvas.drawPath(path, starFill);
-      canvas.drawCircle(Offset(x, cy), 1.8, accent);
-    }
+    final cartouche = Path()
+      ..moveTo(cx - tipW, cy)
+      ..quadraticBezierTo(cx - halfW - 6, cy - halfH * 0.25, cx - halfW + 10, cy - halfH * 0.72)
+      ..quadraticBezierTo(cx - halfW + 22, cy - halfH, cx, cy - halfH)
+      ..quadraticBezierTo(cx + halfW - 22, cy - halfH, cx + halfW - 10, cy - halfH * 0.72)
+      ..quadraticBezierTo(cx + halfW + 6, cy - halfH * 0.25, cx + tipW, cy)
+      ..quadraticBezierTo(cx + halfW + 6, cy + halfH * 0.25, cx + halfW - 10, cy + halfH * 0.72)
+      ..quadraticBezierTo(cx + halfW - 22, cy + halfH, cx, cy + halfH)
+      ..quadraticBezierTo(cx - halfW + 22, cy + halfH, cx - halfW + 10, cy + halfH * 0.72)
+      ..quadraticBezierTo(cx - halfW - 6, cy + halfH * 0.25, cx - tipW, cy)
+      ..close();
+
+    canvas.drawPath(cartouche, Paint()..color = cartoucheBg);
   }
 
   @override
-  bool shouldRepaint(covariant _SurahBannerPainter oldDelegate) =>
-      oldDelegate.primary != primary ||
-      oldDelegate.secondary != secondary ||
-      oldDelegate.dark != dark;
+  bool shouldRepaint(covariant _PrintedSurahRibbonPainter oldDelegate) =>
+      oldDelegate.ribbonColor != ribbonColor ||
+      oldDelegate.cartoucheBg != cartoucheBg ||
+      oldDelegate.accentColor != accentColor;
+}
+
+/// رسّام وردة الآية الممتلئة (8 فصوص ناعمة كما في المصحف السماوي والبيج)
+class _ScallopedRosettePainter extends CustomPainter {
+  final Color fillColor;
+
+  _ScallopedRosettePainter({required this.fillColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final rx = size.width * 0.48;
+    final ry = size.height * 0.46;
+    const lobes = 10;
+
+    final path = Path();
+    for (var i = 0; i <= 60; i++) {
+      final a = (i / 60) * 2 * math.pi;
+      final wave = 0.89 + 0.11 * math.cos(lobes * a);
+      final px = cx + rx * wave * math.cos(a);
+      final py = cy + ry * wave * math.sin(a);
+      if (i == 0) {
+        path.moveTo(px, py);
+      } else {
+        path.lineTo(px, py);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = fillColor);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScallopedRosettePainter oldDelegate) =>
+      oldDelegate.fillColor != fillColor;
 }

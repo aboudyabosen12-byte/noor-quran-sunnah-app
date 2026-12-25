@@ -152,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         segments: const [
                           ButtonSegment(
                             value: 'UthmanicHafs',
-                            label: Text('حفص الملك فهد'),
+                            label: Text('مصحف المدينة QCF4'),
                           ),
                           ButtonSegment(
                             value: 'ScheherazadeNew',
