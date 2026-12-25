@@ -228,13 +228,13 @@ class AppTheme {
     );
   }
 
-  /// خط المصحف الشريف للآيات القرآنية
+  /// خط مصحف المدينة الشريف الرسمي (مجمع الملك فهد) للآيات القرآنية
   static TextStyle quranStyle(BuildContext context, {double size = 24, Color? color, FontWeight weight = FontWeight.w400}) {
     final cs = Theme.of(context).colorScheme;
     return TextStyle(
-      fontFamily: 'ScheherazadeNew',
+      fontFamily: 'UthmanicHafs',
       fontSize: size,
-      height: 2.05,
+      height: 2.0,
       color: color ?? cs.onSurface,
       fontWeight: weight,
     );

@@ -43,13 +43,20 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v2.0.0 version match', () {
+  test('Developer info and v3.0.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '2.0.0');
+    expect(AppConstants.appVersion, '3.0.0');
   });
 
-  test('Rich offline datasets and v2.0 themes are complete', () {
+  test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
+    final reciters = await IslamicApiService.instance.loadAllReciters();
+    expect(reciters.length, greaterThanOrEqualTo(200));
+    expect(reciters.first.surahUrl(1).endsWith('/001.mp3'), isTrue);
+    expect(reciters.first.surahUrl(114).endsWith('/114.mp3'), isTrue);
+  });
+
+  test('Rich offline datasets and v3.0.0 themes are complete', () {
     expect(TasbihatData.allTasbihat.length, greaterThanOrEqualTo(35));
     expect(AdhkarData.categories.length, greaterThanOrEqualTo(8));
     expect(RuqyahData.quranRuqyah.isNotEmpty, isTrue);
@@ -103,6 +110,8 @@ void main() {
     expect(controller.activeMushafFrame.id, 'royal_emerald');
     expect(controller.activeMushafPaper.id, 'ivory_classic');
     expect(controller.mushafScrollMode, MushafScrollMode.vertical);
+    expect(controller.usePrintedMushafImages, isTrue);
+    expect(controller.mushafFontFamily, 'UthmanicHafs');
     expect(controller.khatmahTargetDays, 15);
     expect(controller.khatmahDailyPages, 41);
 
@@ -124,7 +133,7 @@ void main() {
 
     expect(find.text('نور القرآن والسنة'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
-    expect(find.text('القرآن'), findsOneWidget);
+    expect(find.text('المصحف'), findsOneWidget);
     expect(find.text('الأحاديث'), findsOneWidget);
     expect(find.text('الأذكار'), findsOneWidget);
     expect(find.text('المسبحة'), findsOneWidget);

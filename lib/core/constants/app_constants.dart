@@ -1,10 +1,10 @@
-/// ثوابت تطبيق نور القرآن والسنة
+/// ثوابت تطبيق نور القرآن والسنة (الإصدار 3.0)
 class AppConstants {
   AppConstants._();
 
   static const String appName = 'نور القرآن والسنة';
-  static const String appTagline = 'المصحف الشريف المصوّر والتفسير والحديث والأذكار';
-  static const String appVersion = '2.0.0';
+  static const String appTagline = 'المصحف الشريف المصوّر المطابق للمطبوع والتفسير والحديث والأذكار';
+  static const String appVersion = '3.0.0';
 
   // بيانات مطور التطبيق
   static const String developerName = 'عبده هانى';
@@ -13,14 +13,16 @@ class AppConstants {
   static const String developerWhatsapp = 'https://wa.me/201003454792';
   static const String developerRole = 'مطور ومصمم التطبيق';
 
-  // روابط الـ APIs العالمية المجانية
+  // روابط الـ APIs العالمية المجانية الموثوقة
   static const String alQuranBaseUrl = 'https://api.alquran.cloud/v1';
   static const String quranComBaseUrl = 'https://api.quran.com/api/v4';
   static const String hadeethEncBaseUrl = 'https://hadeethenc.com/api/v1';
   static const String fawazHadithCdn =
       'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions';
-  static const String islamicAudioCdn =
-      'https://cdn.islamic.network/quran/audio-surah/128';
+  static const String mushafPageCdn =
+      'https://files.quran.app/hafs/madani/width_1260';
+  static const String mp3QuranRecitersApi =
+      'https://www.mp3quran.net/api/v3/reciters?language=ar';
 
   // التفاسير العربية المعتمدة
   static const List<TafsirEdition> tafsirEditions = [
@@ -83,20 +85,68 @@ class AppConstants {
     ),
   ];
 
-  // مشاهير القراء للتلاوة الصوتية
+  // القارئ الافتراضي الأول (يُحمَّل باقي الـ 215 قارئاً من assets/data/reciters_ar.json)
   static const List<ReciterInfo> reciters = [
-    ReciterInfo(id: 'ar.alafasy', name: 'مشاري راشد العفاسي', style: 'مرتل'),
-    ReciterInfo(id: 'ar.husary', name: 'محمود خليل الحصري', style: 'مرتل'),
     ReciterInfo(
-        id: 'ar.abdulsamad', name: 'عبد الباسط عبد الصمد', style: 'مرتل'),
-    ReciterInfo(id: 'ar.minshawi', name: 'محمد صديق المنشاوي', style: 'مرتل'),
-    ReciterInfo(id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي', style: 'مرتل'),
+      id: '123_124',
+      name: 'مشاري العفاسي',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
+    ),
     ReciterInfo(
-        id: 'ar.abdurrahmaansudais', name: 'عبد الرحمن السديس', style: 'مرتل'),
-    ReciterInfo(id: 'ar.saoodshuraym', name: 'سعود الشريم', style: 'مرتل'),
-    ReciterInfo(id: 'ar.muhammadayyoub', name: 'محمد أيوب', style: 'مرتل'),
-    ReciterInfo(id: 'ar.hudhaify', name: 'علي الحذيفي', style: 'مرتل'),
-    ReciterInfo(id: 'ar.shaatree', name: 'أبو بكر الشاطري', style: 'مرتل'),
+      id: '118_119',
+      name: 'محمود خليل الحصري',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/',
+    ),
+    ReciterInfo(
+      id: '53_54',
+      name: 'عبدالباسط عبدالصمد',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/',
+    ),
+    ReciterInfo(
+      id: '112_113',
+      name: 'محمد صديق المنشاوي',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/',
+    ),
+    ReciterInfo(
+      id: '102_103',
+      name: 'ماهر المعيقلي',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
+    ),
+    ReciterInfo(
+      id: '54_55',
+      name: 'عبدالرحمن السديس',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/',
+    ),
+    ReciterInfo(
+      id: '31_32',
+      name: 'سعود الشريم',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/saud-shuraim/r1/',
+    ),
+    ReciterInfo(
+      id: '92_93',
+      name: 'ياسر الدوسري',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
+    ),
+    ReciterInfo(
+      id: '86_87',
+      name: 'ناصر القطامي',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/nasser-qatami/r1/',
+    ),
+    ReciterInfo(
+      id: '30_31',
+      name: 'سعد الغامدي',
+      style: 'حفص عن عاصم - مرتل',
+      server: 'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/',
+    ),
   ];
 
   // دواوين السنة النبوية الكاملة
@@ -220,12 +270,27 @@ class ReciterInfo {
   final String id;
   final String name;
   final String style;
+  final String server;
 
   const ReciterInfo({
     required this.id,
     required this.name,
     required this.style,
+    required this.server,
   });
+
+  String surahUrl(int surahNumber) {
+    final padded = surahNumber.toString().padLeft(3, '0');
+    final s = server.endsWith('/') ? server : '$server/';
+    return '$s$padded.mp3';
+  }
+
+  factory ReciterInfo.fromJson(Map<String, dynamic> json) => ReciterInfo(
+        id: (json['id'] ?? '').toString(),
+        name: (json['name'] ?? '').toString(),
+        style: (json['style'] ?? 'حفص عن عاصم - مرتل').toString(),
+        server: (json['server'] ?? '').toString(),
+      );
 }
 
 class HadithBookInfo {

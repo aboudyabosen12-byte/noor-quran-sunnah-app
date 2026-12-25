@@ -15,7 +15,25 @@ class IslamicApiService {
 
   List<SurahModel>? _surahsCache;
   Map<String, List<String>>? _muyassarCache;
+  List<ReciterInfo>? _recitersCache;
   final Map<String, List<BookHadith>> _bookMemoryCache = {};
+
+  /// تحميل قائمة الـ 215 قارئاً كاملاً (114 سورة) من MP3Quran المدمجة أوفلاين
+  Future<List<ReciterInfo>> loadAllReciters() async {
+    if (_recitersCache != null) return _recitersCache!;
+    try {
+      final raw = await rootBundle.loadString('assets/data/reciters_ar.json');
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      _recitersCache = decoded
+          .whereType<Map<String, dynamic>>()
+          .map(ReciterInfo.fromJson)
+          .where((r) => r.server.isNotEmpty)
+          .toList();
+      return _recitersCache!;
+    } catch (_) {
+      return AppConstants.reciters;
+    }
+  }
 
   /// تحميل القرآن الكريم كاملاً (114 سورة / 6236 آية) من الأصول المدمجة أوفلاين
   Future<List<SurahModel>> loadAllSurahs() async {
@@ -270,8 +288,4 @@ class IslamicApiService {
     throw Exception('تعذر تحميل ${book.name}. يرجى التحقق من اتصال الإنترنت.');
   }
 
-  /// رابط التلاوة الصوتية لسورة كاملة
-  String surahAudioUrl(String reciterId, int surahNumber) {
-    return '${AppConstants.islamicAudioCdn}/$reciterId/$surahNumber.mp3';
-  }
 }

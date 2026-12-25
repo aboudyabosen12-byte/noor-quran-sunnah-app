@@ -7,6 +7,7 @@ import '../../core/theme/mushaf_style.dart';
 import '../../core/widgets/developer_card.dart';
 import '../notifications/dhikr_alerts_screen.dart';
 import '../quran/widgets/mushaf_frame.dart';
+import '../quran/widgets/reciter_picker_sheet.dart';
 
 class SettingsScreen extends StatefulWidget {
   final SettingsController settings;
@@ -142,13 +143,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         }).toList(),
                       ),
                       const SizedBox(height: 14),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'عرض صور المصحف المدني الحقيقي',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: const Text(
+                          'مطابقة 100% للمصحف المطبوع مع تلوين الحبر والأرضية',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: s.usePrintedMushafImages,
+                        onChanged: s.setUsePrintedMushafImages,
+                      ),
+                      const SizedBox(height: 8),
                       const Text(
-                        'نوع خط المصحف الشريف',
+                        'نوع خط المصحف الشريف (الوضع النصي والتفسير)',
                         style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 6),
                       SegmentedButton<String>(
                         segments: const [
+                          ButtonSegment(
+                            value: 'UthmanicHafs',
+                            label: Text('حفص الملك فهد'),
+                          ),
                           ButtonSegment(
                             value: 'ScheherazadeNew',
                             label: Text('عثماني كلاسيكي'),
@@ -415,24 +434,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _pickReciter(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => ListView.builder(
-        shrinkWrap: true,
-        itemCount: AppConstants.reciters.length,
-        itemBuilder: (_, idx) {
-          final r = AppConstants.reciters[idx];
-          final sel = r.id == widget.settings.defaultReciterId;
-          return ListTile(
-            leading: Icon(
-              sel ? Icons.check_circle_rounded : Icons.person_outline_rounded,
-              color: sel ? Theme.of(ctx).colorScheme.primary : null,
-            ),
-            title: Text(r.name),
-            onTap: () {
-              widget.settings.setReciter(r.id);
-              Navigator.pop(ctx);
-            },
-          );
+      builder: (_) => ReciterPickerSheet(
+        selectedReciterId: widget.settings.defaultReciterId,
+        onSelected: (reciter) {
+          widget.settings.setReciterInfo(reciter);
         },
       ),
     );

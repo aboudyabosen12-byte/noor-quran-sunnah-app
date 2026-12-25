@@ -107,7 +107,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
             onTap: () {
               widget.settings.setReciter(r.id);
               Navigator.pop(ctx);
-              QuranAudioService.instance.playSurah(
+              QuranAudioService.instance.playById(
                 surahNumber: _surah.number,
                 surahName: _surah.cleanName,
                 reciterId: r.id,
@@ -415,7 +415,7 @@ class _MushafReaderScreenState extends State<MushafReaderScreen> {
                         backgroundColor: cs.primary,
                         foregroundColor: Colors.white,
                       ),
-                      onPressed: () => audio.playSurah(
+                      onPressed: () => audio.playById(
                         surahNumber: _surah.number,
                         surahName: _surah.cleanName,
                         reciterId: widget.settings.defaultReciterId,

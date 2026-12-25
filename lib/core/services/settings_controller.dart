@@ -19,11 +19,12 @@ class SettingsController extends ChangeNotifier {
   double quranFontSize = 24.5;
   double generalFontSize = 18;
 
-  // تخصيص المصحف المطبوع (البرواز، أرضية الصفحة، اتجاه التقليب، الخط)
+  // تخصيص المصحف المطبوع (صورة المصحف الحقيقية، البرواز، الأرضية، اتجاه التقليب، الخط)
   String mushafFrameId = MushafThemes.frameStyles.first.id;
   String mushafPaperId = MushafThemes.paperStyles.first.id;
   MushafScrollMode mushafScrollMode = MushafScrollMode.horizontal;
-  String mushafFontFamily = 'ScheherazadeNew';
+  String mushafFontFamily = 'UthmanicHafs';
+  bool usePrintedMushafImages = true;
   int lastMushafPage = 1;
 
   // ختمة القرآن الكريم
@@ -34,8 +35,11 @@ class SettingsController extends ChangeNotifier {
   // سجل البحث الأخير في القرآن
   List<String> recentQuranSearches = [];
 
-  // القرآن والتفسير
+  // القرآن والتفسير والقارئ
   String defaultReciterId = AppConstants.reciters.first.id;
+  String defaultReciterName = AppConstants.reciters.first.name;
+  String defaultReciterStyle = AppConstants.reciters.first.style;
+  String defaultReciterServer = AppConstants.reciters.first.server;
   String defaultTafsirId = AppConstants.tafsirEditions.first.id;
   int lastSurahNumber = 1;
   String lastSurahName = 'الفاتحة';
@@ -96,9 +100,11 @@ class SettingsController extends ChangeNotifier {
         orElse: () => TasbihatData.allTasbihat.first,
       );
 
-  ReciterInfo get activeReciter => AppConstants.reciters.firstWhere(
-        (r) => r.id == defaultReciterId,
-        orElse: () => AppConstants.reciters.first,
+  ReciterInfo get activeReciter => ReciterInfo(
+        id: defaultReciterId,
+        name: defaultReciterName,
+        style: defaultReciterStyle,
+        server: defaultReciterServer,
       );
 
   TafsirEdition get activeTafsir => AppConstants.tafsirEditions.firstWhere(
@@ -130,7 +136,8 @@ class SettingsController extends ChangeNotifier {
     final scrollIdx = p.getInt('mushaf_scroll_mode') ?? 0;
     mushafScrollMode = MushafScrollMode
         .values[scrollIdx.clamp(0, MushafScrollMode.values.length - 1)];
-    mushafFontFamily = p.getString('mushaf_font_family') ?? 'ScheherazadeNew';
+    mushafFontFamily = p.getString('mushaf_font_family') ?? 'UthmanicHafs';
+    usePrintedMushafImages = p.getBool('use_printed_mushaf_images') ?? true;
     lastMushafPage = (p.getInt('last_mushaf_page') ?? 1).clamp(1, 604);
 
     // الختمة
@@ -145,6 +152,14 @@ class SettingsController extends ChangeNotifier {
 
     defaultReciterId =
         p.getString('default_reciter') ?? AppConstants.reciters.first.id;
+    defaultReciterName =
+        p.getString('default_reciter_name') ?? AppConstants.reciters.first.name;
+    defaultReciterStyle =
+        p.getString('default_reciter_style') ?? AppConstants.reciters.first.style;
+    final savedServer = p.getString('default_reciter_server') ?? '';
+    defaultReciterServer = savedServer.startsWith('https://')
+        ? savedServer
+        : AppConstants.reciters.first.server;
     defaultTafsirId =
         p.getString('default_tafsir') ?? AppConstants.tafsirEditions.first.id;
 
@@ -278,6 +293,24 @@ class SettingsController extends ChangeNotifier {
   Future<void> setMushafFontFamily(String family) async {
     mushafFontFamily = family;
     await _prefs?.setString('mushaf_font_family', family);
+    notifyListeners();
+  }
+
+  Future<void> setUsePrintedMushafImages(bool value) async {
+    usePrintedMushafImages = value;
+    await _prefs?.setBool('use_printed_mushaf_images', value);
+    notifyListeners();
+  }
+
+  Future<void> setReciterInfo(ReciterInfo reciter) async {
+    defaultReciterId = reciter.id;
+    defaultReciterName = reciter.name;
+    defaultReciterStyle = reciter.style;
+    defaultReciterServer = reciter.server;
+    await _prefs?.setString('default_reciter', reciter.id);
+    await _prefs?.setString('default_reciter_name', reciter.name);
+    await _prefs?.setString('default_reciter_style', reciter.style);
+    await _prefs?.setString('default_reciter_server', reciter.server);
     notifyListeners();
   }
 

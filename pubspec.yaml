@@ -1,7 +1,7 @@
 name: noor_islamic_app
-description: "تطبيق نور القرآن والسنة - القرآن الكريم كاملاً والتفاسير والأحاديث وشروحها والأذكار والرقية الشرعية والأدعية والمسبحة الذكية وتنبيهات الأذكار"
+description: "تطبيق نور القرآن والسنة - المصحف الشريف المصوّر المطابق للمصحف المطبوع والتفاسير والأحاديث وشروحها والأذكار والرقية الشرعية والأدعية والمسبحة الذكية وتنبيهات الأذكار"
 publish_to: 'none'
-version: 2.0.0+2
+version: 3.0.0+3
 
 environment:
   sdk: ^3.14.0
@@ -34,8 +34,12 @@ flutter:
 
   assets:
     - assets/data/
+    - assets/mushaf/
 
   fonts:
+    - family: UthmanicHafs
+      fonts:
+        - asset: assets/fonts/UthmanicHafs.ttf
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Variable.ttf
