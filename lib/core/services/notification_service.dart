@@ -10,10 +10,7 @@ import '../../data/adhkar_data.dart';
 import 'overlay_bridge.dart';
 
 const String kDhikrPeriodicTaskName = 'noor_dhikr_periodic_alert';
-const String kDhikrChannelId = 'noor_dhikr_heads_up_channel';
-const String kDhikrChannelName = 'تنبيهات الأذكار على الشاشة';
-const String kDhikrChannelDesc =
-    'إشعارات عالية الأولوية لعرض الأذكار على شاشة الجوال بشكل دوري';
+const String kDhikrChannelPrefix = 'noor_dhikr_heads_up_';
 
 @pragma('vm:entry-point')
 void dhikrWorkmanagerDispatcher() {
@@ -28,15 +25,28 @@ void dhikrWorkmanagerDispatcher() {
         final nowHour = DateTime.now().hour;
         final start = prefs.getInt('notif_quiet_start') ?? 23;
         final end = prefs.getInt('notif_quiet_end') ?? 5;
-        if (_isWithinQuietHours(nowHour, start, end)) {
+        if (NotificationService.isWithinQuietHours(nowHour, start, end)) {
           return true;
         }
       }
+
+      // منع التكرار: لا ترسل إشعاراً احتياطياً إذا تم عرض تنبيه للتو خلال آخر نصف فترة
+      final intervalMins = (prefs.getInt('notif_interval') ?? 15).clamp(1, 240);
+      final lastBackupMs = prefs.getInt('notif_last_wm_ms') ?? 0;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final minGapMs = (intervalMins * 60 * 1000 * 0.65).round();
+      if (lastBackupMs > 0 && (nowMs - lastBackupMs) < minGapMs) {
+        return true;
+      }
+      await prefs.setInt('notif_last_wm_ms', nowMs);
 
       final groups = prefs.getStringList('notif_groups') ??
           ['تسبيح', 'استغفار', 'صلاة على النبي', 'أدعية'];
       final pool = AdhkarData.allAlertDhikrs(groups);
       final dhikr = pool[Random().nextInt(pool.length)];
+      final sound = prefs.getBool('notif_sound') ?? true;
+      final vibrate = prefs.getBool('notif_vibrate') ?? true;
+      final lockScreen = prefs.getBool('notif_lock_screen') ?? true;
 
       final plugin = FlutterLocalNotificationsPlugin();
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -48,12 +58,15 @@ void dhikrWorkmanagerDispatcher() {
         ),
       );
       await plugin.show(
-        id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
-        title: 'نور • ذكّر قلبك بالله',
+        id: nowMs.remainder(100000),
+        title: '۞ نور • ذكّر قلبك بالله',
         body: dhikr,
         notificationDetails: NotificationService.buildNotificationDetails(
-          sound: prefs.getBool('notif_sound') ?? true,
-          vibrate: prefs.getBool('notif_vibrate') ?? true,
+          title: '۞ نور • ذكّر قلبك بالله',
+          body: dhikr,
+          sound: sound,
+          vibrate: vibrate,
+          fullScreenIntent: lockScreen,
         ),
       );
     } catch (_) {}
@@ -61,16 +74,7 @@ void dhikrWorkmanagerDispatcher() {
   });
 }
 
-bool _isWithinQuietHours(int hour, int startHour, int endHour) {
-  if (startHour == endHour) return false;
-  if (startHour < endHour) {
-    return hour >= startHour && hour < endHour;
-  }
-  // يمتد عبر منتصف الليل مثل 23 إلى 5
-  return hour >= startHour || hour < endHour;
-}
-
-/// محرك تنبيهات الأذكار على شاشة الجوال + التنبيه العائم داخل التطبيق
+/// محرك تنبيهات الأذكار على شاشة الجوال + شاشة القفل + البطاقة العائمة (الإصدار 6.0)
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
@@ -84,21 +88,53 @@ class NotificationService {
 
   Stream<String> get inAppDhikrStream => _inAppDhikrController.stream;
 
+  /// فحص ساعات الهدوء بالتوقيت المحلي للهاتف (تم إصلاح خطأ UTC السابق)
+  static bool isWithinQuietHours(int hour, int startHour, int endHour) {
+    if (startHour == endHour) return false;
+    if (startHour < endHour) {
+      return hour >= startHour && hour < endHour;
+    }
+    // يمتد عبر منتصف الليل مثل 23 إلى 5
+    return hour >= startHour || hour < endHour;
+  }
+
+  /// معرّف قناة مستقل لكل تركيبة صوت/اهتزاز حتى تعمل الإعدادات فعلياً على أندرويد 8+
+  static String channelIdFor({required bool sound, required bool vibrate}) {
+    return '$kDhikrChannelPrefix${sound ? 's' : 'n'}${vibrate ? 'v' : 'n'}';
+  }
+
+  static String _channelNameFor({required bool sound, required bool vibrate}) {
+    if (sound && vibrate) return 'تنبيهات الأذكار (صوت + اهتزاز)';
+    if (sound) return 'تنبيهات الأذكار (صوت فقط)';
+    if (vibrate) return 'تنبيهات الأذكار (اهتزاز فقط)';
+    return 'تنبيهات الأذكار (صامتة على الشاشة)';
+  }
+
   static NotificationDetails buildNotificationDetails({
+    String title = '۞ نور • ذكّر قلبك بالله',
+    String body = '',
     bool sound = true,
     bool vibrate = true,
+    bool fullScreenIntent = false,
   }) {
     final android = AndroidNotificationDetails(
-      kDhikrChannelId,
-      kDhikrChannelName,
-      channelDescription: kDhikrChannelDesc,
+      channelIdFor(sound: sound, vibrate: vibrate),
+      _channelNameFor(sound: sound, vibrate: vibrate),
+      channelDescription:
+          'إشعارات عالية الأولوية لعرض الأذكار على شاشة الجوال وشاشة القفل بشكل دوري',
       importance: Importance.max,
       priority: Priority.max,
       playSound: sound,
       enableVibration: vibrate,
-      category: AndroidNotificationCategory.reminder,
+      fullScreenIntent: fullScreenIntent,
+      category: fullScreenIntent
+          ? AndroidNotificationCategory.alarm
+          : AndroidNotificationCategory.reminder,
       visibility: NotificationVisibility.public,
-      styleInformation: const BigTextStyleInformation(''),
+      styleInformation: BigTextStyleInformation(
+        body,
+        contentTitle: title,
+      ),
       ticker: 'ذكر الله يطمئن القلوب',
       autoCancel: true,
     );
@@ -137,16 +173,23 @@ class NotificationService {
 
       final androidImpl = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      await androidImpl?.createNotificationChannel(
-        const AndroidNotificationChannel(
-          kDhikrChannelId,
-          kDhikrChannelName,
-          description: kDhikrChannelDesc,
-          importance: Importance.max,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
+
+      // إنشاء القنوات الأربع حتى يحترم أندرويد 8+ تبديل الصوت والاهتزاز فوراً
+      for (final sound in [true, false]) {
+        for (final vibrate in [true, false]) {
+          await androidImpl?.createNotificationChannel(
+            AndroidNotificationChannel(
+              channelIdFor(sound: sound, vibrate: vibrate),
+              _channelNameFor(sound: sound, vibrate: vibrate),
+              description:
+                  'إشعارات عالية الأولوية لعرض الأذكار على شاشة الجوال وشاشة القفل بشكل دوري',
+              importance: Importance.max,
+              playSound: sound,
+              enableVibration: vibrate,
+            ),
+          );
+        }
+      }
 
       await Workmanager().initialize(dhikrWorkmanagerDispatcher);
     } catch (_) {}
@@ -165,7 +208,7 @@ class NotificationService {
     }
   }
 
-  /// إعادة جدولة جميع تنبيهات الأذكار (داخل التطبيق + النظام + الخلفية)
+  /// إعادة جدولة جميع تنبيهات الأذكار (البطاقة العائمة + شاشة القفل + الإشعارات المجدولة + داخل التطبيق)
   Future<void> rescheduleDhikrAlerts({
     required bool enabled,
     required int intervalMinutes,
@@ -175,6 +218,7 @@ class NotificationService {
     required int quietEndHour,
     required bool sound,
     required bool vibrate,
+    bool lockScreenEnabled = true,
   }) async {
     _inAppTimer?.cancel();
     _inAppTimer = null;
@@ -186,6 +230,9 @@ class NotificationService {
         quietEnabled: quietEnabled,
         quietStart: quietStartHour,
         quietEnd: quietEndHour,
+        sound: sound,
+        vibrate: vibrate,
+        lockScreenEnabled: lockScreenEnabled,
         dhikrs: const [],
       );
       if (!kIsWeb) {
@@ -201,20 +248,23 @@ class NotificationService {
     final pool = AdhkarData.allAlertDhikrs(groups);
     final random = Random();
 
-    // 0) جدولة الذكر العائم فوق التطبيقات على أندرويد (Native AlarmManager + WindowManager)
+    // 0) جدولة النظام الأصلي لأندرويد (البطاقة العائمة + شاشة القفل + خدمة الضمان + المنبّه الدقيق)
     await OverlayBridge.scheduleOverlayAlerts(
       enabled: true,
       intervalMinutes: safeMinutes,
       quietEnabled: quietEnabled,
       quietStart: quietStartHour,
       quietEnd: quietEndHour,
+      sound: sound,
+      vibrate: vibrate,
+      lockScreenEnabled: lockScreenEnabled,
       dhikrs: pool,
     );
 
     // 1) تنبيه عائم داخل التطبيق كل مدة يحددها المستخدم
     _inAppTimer = Timer.periodic(Duration(minutes: safeMinutes), (_) {
       if (quietEnabled &&
-          _isWithinQuietHours(
+          isWithinQuietHours(
               DateTime.now().hour, quietStartHour, quietEndHour)) {
         return;
       }
@@ -227,59 +277,84 @@ class NotificationService {
     try {
       await _plugin.cancelAll();
 
-      // 2) جدولة 24 إشعاراً متتابعاً عالي الأولوية (Heads-Up) على شاشة الجوال
-      final details =
-          buildNotificationDetails(sound: sound, vibrate: vibrate);
-      final now = tz.TZDateTime.now(tz.local);
-      var scheduled = now;
+      // على أندرويد نستخدم المحرك الأصلي كمحرك رئيسي (لمنع تكرار البطاقة والإشعار في نفس اللحظة)،
+      // ونبقي Workmanager وإشعارات النظام الاحتياطية على iOS أو في حال أُغلق المحرك
+      final canExact = await OverlayBridge.canScheduleExactAlarms();
+      final scheduleMode = canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+
+      final localNow = DateTime.now();
+      final utcNow = tz.TZDateTime.now(tz.UTC);
+      var offset = Duration.zero;
       var created = 0;
       var attempts = 0;
 
-      while (created < 24 && attempts < 120) {
-        attempts++;
-        scheduled = scheduled.add(Duration(minutes: safeMinutes));
-        if (quietEnabled &&
-            _isWithinQuietHours(scheduled.hour, quietStartHour, quietEndHour)) {
-          continue;
+      // جدولة إشعارات عامة (VISIBILITY_PUBLIC) مرئية على شاشة القفل
+      // في أندرويد نجدولها بفاصل إزاحة لطيف كطبقة احتياطية عندما لا تتوفر خدمة Overlay
+      final canDrawOverlay = await OverlayBridge.canDrawOverlays();
+      final shouldSchedulePlugin = !canDrawOverlay;
+
+      if (shouldSchedulePlugin) {
+        while (created < 24 && attempts < 120) {
+          attempts++;
+          offset += Duration(minutes: safeMinutes);
+          final scheduledLocal = localNow.add(offset);
+          if (quietEnabled &&
+              isWithinQuietHours(
+                scheduledLocal.hour,
+                quietStartHour,
+                quietEndHour,
+              )) {
+            continue;
+          }
+          final dhikr =
+              pool[(created + random.nextInt(pool.length)) % pool.length];
+          final scheduledTz = utcNow.add(offset);
+          await _plugin.zonedSchedule(
+            id: 5000 + created,
+            title: '۞ نور • ذكّر قلبك بالله',
+            body: dhikr,
+            scheduledDate: scheduledTz,
+            notificationDetails: buildNotificationDetails(
+              title: '۞ نور • ذكّر قلبك بالله',
+              body: dhikr,
+              sound: sound,
+              vibrate: vibrate,
+              fullScreenIntent: lockScreenEnabled,
+            ),
+            androidScheduleMode: scheduleMode,
+          );
+          created++;
         }
-        final dhikr = pool[(created + random.nextInt(pool.length)) % pool.length];
-        await _plugin.zonedSchedule(
-          id: 5000 + created,
-          title: 'نور • ذكّر قلبك بالله',
-          body: dhikr,
-          scheduledDate: scheduled,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        );
-        created++;
       }
 
-      // 3) Workmanager لضمان استمرار التذكير حتى لو أغلق النظام التطبيق (الحد الأدنى بأندرويد 15 دقيقة)
+      // طبقة أمان أخيرة عبر Workmanager (أدنى حد بأندرويد 15 دقيقة)
       await Workmanager().cancelByUniqueName(kDhikrPeriodicTaskName);
-      final wmMinutes = safeMinutes < 15 ? 15 : safeMinutes;
-      await Workmanager().registerPeriodicTask(
-        kDhikrPeriodicTaskName,
-        kDhikrPeriodicTaskName,
-        frequency: Duration(minutes: wmMinutes),
-        initialDelay: Duration(minutes: wmMinutes),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
-      );
+      if (shouldSchedulePlugin) {
+        final wmMinutes = safeMinutes < 15 ? 15 : safeMinutes;
+        await Workmanager().registerPeriodicTask(
+          kDhikrPeriodicTaskName,
+          kDhikrPeriodicTaskName,
+          frequency: Duration(minutes: wmMinutes),
+          initialDelay: Duration(minutes: wmMinutes),
+          existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
+        );
+      }
     } catch (_) {}
   }
 
-  /// اختبار إشعار ذكر على الشاشة فوراً (بطاقة عائمة فوق التطبيقات + داخل التطبيق + إشعار النظام)
+  /// اختبار إشعار ذكر على الشاشة فوراً (بطاقة عائمة فوق التطبيقات + داخل التطبيق + إشعار عام)
   Future<void> triggerTestAlert({
     required List<String> groups,
     required bool sound,
     required bool vibrate,
+    bool lockScreenEnabled = true,
   }) async {
     final pool = AdhkarData.allAlertDhikrs(groups);
     final dhikr = pool[Random().nextInt(pool.length)];
 
-    // محاولة إظهار البطاقة العائمة الأصلية فوق جميع التطبيقات إن تم منح الصلاحية
     final shownNative = await OverlayBridge.showOverlayNow(dhikr);
-
-    // شريط عائم داخل التطبيق أيضاً كخيار فوري مضمون
     if (!shownNative) {
       _inAppDhikrController.add(dhikr);
     }
@@ -288,10 +363,15 @@ class NotificationService {
     try {
       await _plugin.show(
         id: 9999,
-        title: 'نور • اختبار تنبيه الذكر',
+        title: '۞ نور • اختبار تنبيه الذكر',
         body: dhikr,
-        notificationDetails:
-            buildNotificationDetails(sound: sound, vibrate: vibrate),
+        notificationDetails: buildNotificationDetails(
+          title: '۞ نور • اختبار تنبيه الذكر',
+          body: dhikr,
+          sound: sound,
+          vibrate: vibrate,
+          fullScreenIntent: false,
+        ),
       );
     } catch (_) {}
   }

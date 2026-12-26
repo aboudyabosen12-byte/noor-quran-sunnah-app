@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// جسر الاتصال مع خدمة الذكر العائم فوق التطبيقات (Android Native Overlay + KeepAlive + Exact Alarm)
+/// جسر الاتصال مع خدمة الذكر العائم فوق التطبيقات وشاشة القفل (Android Native)
 class OverlayBridge {
   OverlayBridge._();
   static const MethodChannel _channel =
@@ -26,10 +26,29 @@ class OverlayBridge {
     } catch (_) {}
   }
 
+  static Future<bool> canUseFullScreenIntent() async {
+    if (!_supported) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('canUseFullScreenIntent')) ??
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> requestFullScreenIntentPermission() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('requestFullScreenIntentPermission');
+    } catch (_) {}
+  }
+
   static Future<bool> isIgnoringBatteryOptimizations() async {
     if (!_supported) return false;
     try {
-      return (await _channel.invokeMethod<bool>('isIgnoringBatteryOptimizations')) ?? false;
+      return (await _channel
+              .invokeMethod<bool>('isIgnoringBatteryOptimizations')) ??
+          false;
     } catch (_) {
       return false;
     }
@@ -45,7 +64,8 @@ class OverlayBridge {
   static Future<bool> canScheduleExactAlarms() async {
     if (!_supported) return true;
     try {
-      return (await _channel.invokeMethod<bool>('canScheduleExactAlarms')) ?? true;
+      return (await _channel.invokeMethod<bool>('canScheduleExactAlarms')) ??
+          true;
     } catch (_) {
       return true;
     }
@@ -70,7 +90,25 @@ class OverlayBridge {
   static Future<void> setKeepAliveEnabled(bool enabled) async {
     if (!_supported) return;
     try {
-      await _channel.invokeMethod<void>('setKeepAliveEnabled', {'enabled': enabled});
+      await _channel
+          .invokeMethod<void>('setKeepAliveEnabled', {'enabled': enabled});
+    } catch (_) {}
+  }
+
+  static Future<bool> isLockScreenEnabled() async {
+    if (!_supported) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('isLockScreenEnabled')) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> setLockScreenEnabled(bool enabled) async {
+    if (!_supported) return;
+    try {
+      await _channel
+          .invokeMethod<void>('setLockScreenEnabled', {'enabled': enabled});
     } catch (_) {}
   }
 
@@ -99,12 +137,31 @@ class OverlayBridge {
     }
   }
 
+  static Future<bool> showLockScreenDelayed(
+    String text, {
+    int seconds = 5,
+  }) async {
+    if (!_supported) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('showLockScreenDelayed', {
+            'text': text,
+            'seconds': seconds,
+          })) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> scheduleOverlayAlerts({
     required bool enabled,
     required int intervalMinutes,
     required bool quietEnabled,
     required int quietStart,
     required int quietEnd,
+    required bool sound,
+    required bool vibrate,
+    required bool lockScreenEnabled,
     required List<String> dhikrs,
   }) async {
     if (!_supported) return;
@@ -115,6 +172,9 @@ class OverlayBridge {
         'quietEnabled': quietEnabled,
         'quietStart': quietStart,
         'quietEnd': quietEnd,
+        'sound': sound,
+        'vibrate': vibrate,
+        'lockScreenEnabled': lockScreenEnabled,
         'dhikrs': dhikrs,
       });
     } catch (_) {}

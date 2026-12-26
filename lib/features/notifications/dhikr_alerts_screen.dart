@@ -7,7 +7,7 @@ import '../../core/services/settings_controller.dart';
 import '../../core/widgets/islamic_card.dart';
 import '../../data/adhkar_data.dart';
 
-/// شاشة التحكم الكامل في تنبيهات الأذكار والذكر العائم فوق التطبيقات
+/// شاشة التحكم الكامل في تنبيهات الأذكار فوق التطبيقات وعلى شاشة القفل
 /// متوافقة مع هواتف سامسونج One UI وشاومي وأندرويد 12–16
 class DhikrAlertsScreen extends StatefulWidget {
   final SettingsController settings;
@@ -21,6 +21,7 @@ class DhikrAlertsScreen extends StatefulWidget {
 class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
     with WidgetsBindingObserver {
   bool _canDrawOverlay = false;
+  bool _canFullScreen = true;
   bool _ignoringBattery = false;
   bool _canExactAlarm = true;
   bool _keepAlive = true;
@@ -51,6 +52,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
   Future<void> _refreshStatuses() async {
     final results = await Future.wait([
       OverlayBridge.canDrawOverlays(),
+      OverlayBridge.canUseFullScreenIntent(),
       OverlayBridge.isIgnoringBatteryOptimizations(),
       OverlayBridge.canScheduleExactAlarms(),
       OverlayBridge.isKeepAliveEnabled(),
@@ -58,9 +60,10 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
     if (!mounted) return;
     setState(() {
       _canDrawOverlay = results[0];
-      _ignoringBattery = results[1];
-      _canExactAlarm = results[2];
-      _keepAlive = results[3];
+      _canFullScreen = results[1];
+      _ignoringBattery = results[2];
+      _canExactAlarm = results[3];
+      _keepAlive = results[4];
       _checking = false;
     });
   }
@@ -100,16 +103,36 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
     );
   }
 
+  Future<void> _testLockScreenAfter5Seconds() async {
+    final pool = AdhkarData.allAlertDhikrs(settings.notificationGroups);
+    final dhikr = pool[Random().nextInt(pool.length)];
+    final ok = await OverlayBridge.showLockScreenDelayed(dhikr, seconds: 5);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Text(
+          ok
+              ? 'اقفل شاشة الهاتف الآن! سيُضيء الهاتف ويعرض بطاقة الذكر على شاشة القفل خلال ٥ ثوانٍ.'
+              : 'تعذر جدولة اختبار شاشة القفل. تأكد من صلاحيات الإشعارات.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final s = settings;
     final poolNames = AdhkarData.alertPools.keys.toList();
-    final allReady = _canDrawOverlay && _ignoringBattery && _canExactAlarm;
+    final allReady = _canDrawOverlay &&
+        _canFullScreen &&
+        _ignoringBattery &&
+        _canExactAlarm;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('تنبيهات الأذكار على الشاشة'),
+        title: const Text('تنبيهات الأذكار وشاشة القفل'),
         actions: [
           IconButton(
             tooltip: 'تحديث حالة الصلاحيات',
@@ -119,9 +142,9 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          // لوحة جاهزية الظهور فوق التطبيقات (3 خطوات حاسمة لسامسونج وأندرويد الحديث)
+          // لوحة جاهزية من 4 خطوات (فوق التطبيقات + شاشة القفل + البطارية + المنبّه الدقيق)
           Card(
             color: allReady
                 ? const Color(0xFF0E6E54).withValues(alpha: 0.10)
@@ -145,7 +168,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                       Icon(
                         allReady
                             ? Icons.verified_rounded
-                            : Icons.layers_rounded,
+                            : Icons.lock_clock_rounded,
                         color: allReady
                             ? const Color(0xFF0E6E54)
                             : const Color(0xFF8C6214),
@@ -157,8 +180,8 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                           _checking
                               ? 'جاري فحص جاهزية الهاتف...'
                               : allReady
-                                  ? 'ممتاز ✓ الذكر العائم جاهز فوق كل التطبيقات'
-                                  : 'خطوات تشغيل الذكر فوق التطبيقات أثناء التصفح',
+                                  ? 'ممتاز ✓ الذكر جاهز فوق التطبيقات وشاشة القفل'
+                                  : 'خطوات تشغيل الذكر فوق التطبيقات وشاشة القفل',
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14.5,
@@ -177,21 +200,52 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   ),
                   const SizedBox(height: 8),
                   _PermissionRow(
-                    title: '٢. استثناء من توفير البطارية',
-                    subtitle: 'مهم جداً لهواتف سامسونج وشاومي لعدم إيقاف التذكير',
-                    granted: _ignoringBattery,
-                    buttonText: 'سماح',
-                    onTap: () => OverlayBridge.requestIgnoreBatteryOptimizations(),
+                    title: '٢. إذن العرض على شاشة القفل (ملء الشاشة)',
+                    subtitle: 'ليوقظ الهاتف ويعرض الذكر حتى وهو مقفول',
+                    granted: _canFullScreen,
+                    buttonText: 'تفعيل',
+                    onTap: () =>
+                        OverlayBridge.requestFullScreenIntentPermission(),
                   ),
                   const SizedBox(height: 8),
                   _PermissionRow(
-                    title: '٣. إذن المنبّه الدقيق (بالدقيقة)',
+                    title: '٣. استثناء من توفير البطارية',
+                    subtitle: 'ضروري لسامسونج وشاومي لعدم إيقاف التذكير',
+                    granted: _ignoringBattery,
+                    buttonText: 'سماح',
+                    onTap: () =>
+                        OverlayBridge.requestIgnoreBatteryOptimizations(),
+                  ),
+                  const SizedBox(height: 8),
+                  _PermissionRow(
+                    title: '٤. إذن المنبّه الدقيق (بالدقيقة)',
                     subtitle: 'ليظهر الذكر في موعده تماماً دون تأخير',
                     granted: _canExactAlarm,
                     buttonText: 'تفعيل',
                     onTap: () => OverlayBridge.requestExactAlarmPermission(),
                   ),
                   const Divider(height: 18),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'عرض الذكر على شاشة القفل عند إغلاق الهاتف',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'يُضيء الشاشة برفق ويعرض بطاقة الذكر فوق القفل مع زر ✕',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    value: s.lockScreenDhikrEnabled,
+                    onChanged: (v) async {
+                      await s.updateNotificationSettings(lockScreenEnabled: v);
+                      await OverlayBridge.setLockScreenEnabled(v);
+                      if (mounted) setState(() {});
+                    },
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -203,7 +257,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                       ),
                     ),
                     subtitle: const Text(
-                      'إشعار صامت خفيف يمنع النظام من إيقاف الذكر العائم أثناء التصفح',
+                      'إشعار صامت خفيف يمنع النظام من إيقاف التذكير بالخلفية',
                       style: TextStyle(fontSize: 11.5),
                     ),
                     value: _keepAlive,
@@ -257,7 +311,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                           ),
                           Text(
                             s.notificationsEnabled
-                                ? 'يظهر ذكر على شاشة جوالك ${_formatInterval(s.notificationIntervalMinutes)}'
+                                ? 'يظهر ذكر على الشاشة وشاشة القفل ${_formatInterval(s.notificationIntervalMinutes)}'
                                 : 'قم بتفعيل الزر لإظهار الأذكار دورياً',
                             style: const TextStyle(
                               color: Colors.white70,
@@ -270,8 +324,10 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                     Switch(
                       value: s.notificationsEnabled,
                       activeThumbColor: cs.secondary,
-                      onChanged: (v) =>
-                          s.updateNotificationSettings(enabled: v),
+                      onChanged: (v) async {
+                        await s.updateNotificationSettings(enabled: v);
+                        if (mounted) setState(() {});
+                      },
                     ),
                   ],
                 ),
@@ -286,6 +342,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                       groups: s.notificationGroups,
                       sound: s.notificationSound,
                       vibrate: s.notificationVibrate,
+                      lockScreenEnabled: s.lockScreenDhikrEnabled,
                     );
                   },
                   icon: const Icon(Icons.flash_on_rounded),
@@ -299,7 +356,17 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   ),
                   onPressed: _testAfter3Seconds,
                   icon: const Icon(Icons.timer_3_rounded, size: 20),
-                  label: const Text('اختبار بعد ٣ ثوانٍ (اخرج وتصفّح!)'),
+                  label: const Text('اختبار فوق التطبيقات (٣ ثوانٍ — اخرج!)'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: cs.secondary,
+                    side: BorderSide(color: cs.secondary.withValues(alpha: 0.8)),
+                  ),
+                  onPressed: _testLockScreenAfter5Seconds,
+                  icon: const Icon(Icons.screen_lock_portrait_rounded, size: 20),
+                  label: const Text('اختبار شاشة القفل (٥ ثوانٍ — اقفل الهاتف!)'),
                 ),
               ],
             ),
@@ -331,8 +398,10 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),
-                    onSelected: (_) =>
-                        s.updateNotificationSettings(intervalMinutes: mins),
+                    onSelected: (_) async {
+                      await s.updateNotificationSettings(intervalMinutes: mins);
+                      if (mounted) setState(() {});
+                    },
                   );
                 }).toList(),
               ),
@@ -362,14 +431,15 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                     '${AppConstants.toArabicDigits(AdhkarData.alertPools[name]?.length ?? 0)} صيغة متنوعة',
                     style: const TextStyle(fontSize: 12),
                   ),
-                  onChanged: (v) {
+                  onChanged: (v) async {
                     final next = List<String>.from(s.notificationGroups);
                     if (v == true) {
                       if (!next.contains(name)) next.add(name);
                     } else if (next.length > 1) {
                       next.remove(name);
                     }
-                    s.updateNotificationSettings(groups: next);
+                    await s.updateNotificationSettings(groups: next);
+                    if (mounted) setState(() {});
                   },
                 );
               }).toList(),
@@ -394,12 +464,14 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    'إيقاف الإشعارات مؤقتاً من ${_formatHour(s.quietStartHour)} إلى ${_formatHour(s.quietEndHour)}',
+                    'إيقاف التنبيهات مؤقتاً من ${_formatHour(s.quietStartHour)} إلى ${_formatHour(s.quietEndHour)} بتوقيت هاتفك',
                     style: const TextStyle(fontSize: 12),
                   ),
                   value: s.quietHoursEnabled,
-                  onChanged: (v) =>
-                      s.updateNotificationSettings(quietEnabled: v),
+                  onChanged: (v) async {
+                    await s.updateNotificationSettings(quietEnabled: v);
+                    if (mounted) setState(() {});
+                  },
                 ),
                 if (s.quietHoursEnabled)
                   Padding(
@@ -411,13 +483,16 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                             onPressed: () async {
                               final picked = await showTimePicker(
                                 context: context,
-                                initialTime:
-                                    TimeOfDay(hour: s.quietStartHour, minute: 0),
+                                initialTime: TimeOfDay(
+                                  hour: s.quietStartHour,
+                                  minute: 0,
+                                ),
                               );
                               if (picked != null) {
-                                s.updateNotificationSettings(
+                                await s.updateNotificationSettings(
                                   quietStart: picked.hour,
                                 );
+                                if (mounted) setState(() {});
                               }
                             },
                             child: Text('من: ${_formatHour(s.quietStartHour)}'),
@@ -429,13 +504,16 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                             onPressed: () async {
                               final picked = await showTimePicker(
                                 context: context,
-                                initialTime:
-                                    TimeOfDay(hour: s.quietEndHour, minute: 0),
+                                initialTime: TimeOfDay(
+                                  hour: s.quietEndHour,
+                                  minute: 0,
+                                ),
                               );
                               if (picked != null) {
-                                s.updateNotificationSettings(
+                                await s.updateNotificationSettings(
                                   quietEnd: picked.hour,
                                 );
+                                if (mounted) setState(() {});
                               }
                             },
                             child: Text('إلى: ${_formatHour(s.quietEndHour)}'),
@@ -450,8 +528,15 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                     'صوت التنبيه',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
+                  subtitle: const Text(
+                    'نغمة إشعار هادئة عند ظهور الذكر',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
                   value: s.notificationSound,
-                  onChanged: (v) => s.updateNotificationSettings(sound: v),
+                  onChanged: (v) async {
+                    await s.updateNotificationSettings(sound: v);
+                    if (mounted) setState(() {});
+                  },
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
@@ -460,7 +545,10 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   value: s.notificationVibrate,
-                  onChanged: (v) => s.updateNotificationSettings(vibrate: v),
+                  onChanged: (v) async {
+                    await s.updateNotificationSettings(vibrate: v);
+                    if (mounted) setState(() {});
+                  },
                 ),
               ],
             ),
@@ -477,8 +565,8 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'بطاقة الذكر العائمة تظهر بخط أميري ذهبي فوق المتصفح وواتساب وأي تطبيق آخر مع زر ✕ للإغلاق وإمكانية السحب للأسفل أو جانباً لإزالتها دون إيقاف تصفحك. يعمل النظام بثلاث طبقات (الخدمة الصامتة + المنبّه الدقيق + Workmanager) لضمان استمراره دائماً.',
-                      style: TextStyle(fontSize: 12.5, height: 1.6),
+                      'عندما يكون الهاتف مفتوحاً تظهر بطاقة الذكر العائمة فوق المتصفح وواتساب وأي تطبيق. وعندما يكون الهاتف مقفولاً يُضيء الهاتف ويعرض بطاقة الذكر الإسلامية على شاشة القفل مع أزرار (ذكر آخر، نسخ، فتح التطبيق، إغلاق ✕) دون تكرار الإشعارات.',
+                      style: TextStyle(fontSize: 12.5, height: 1.65),
                     ),
                   ),
                 ],
@@ -508,58 +596,67 @@ class _PermissionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(
-          granted ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-          color: granted ? const Color(0xFF0E6E54) : const Color(0xFFB8862B),
-          size: 20,
+    final color = granted ? const Color(0xFF0E6E54) : const Color(0xFF9E6E15);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: color.withValues(alpha: 0.35),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+      ),
+      child: Row(
+        children: [
+          Icon(
+            granted ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            color: color,
+            size: 21,
           ),
-        ),
-        if (!granted)
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: onTap,
-            child: Text(
-              buttonText,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
-            ),
-          )
-        else
-          const Text(
-            'مفعّل',
-            style: TextStyle(
-              color: Color(0xFF0E6E54),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
+          const SizedBox(width: 8),
+          if (granted)
+            const Text(
+              'مفعّل',
+              style: TextStyle(
+                color: Color(0xFF0E6E54),
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            )
+          else
+            FilledButton(
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              ),
+              onPressed: onTap,
+              child: Text(buttonText, style: const TextStyle(fontSize: 12)),
+            ),
+        ],
+      ),
     );
   }
 }

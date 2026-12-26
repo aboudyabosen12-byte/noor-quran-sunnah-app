@@ -45,10 +45,10 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v5.1.0 version match', () {
+  test('Developer info and v6.0.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '5.1.0');
+    expect(AppConstants.appVersion, '6.0.0');
   });
 
   test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
@@ -182,6 +182,26 @@ void main() {
 
     await controller.setHijriAdjustDays(5);
     expect(controller.hijriAdjustDays, 2);
+
+    await controller.updateNotificationSettings(lockScreenEnabled: false);
+    expect(controller.lockScreenDhikrEnabled, isFalse);
+    await controller.updateNotificationSettings(lockScreenEnabled: true);
+    expect(controller.lockScreenDhikrEnabled, isTrue);
+
+    expect(
+      NotificationService.channelIdFor(sound: true, vibrate: true),
+      isNot(NotificationService.channelIdFor(sound: false, vibrate: false)),
+    );
+    expect(
+      NotificationService.channelIdFor(sound: true, vibrate: false),
+      isNot(NotificationService.channelIdFor(sound: false, vibrate: true)),
+    );
+    expect(NotificationService.isWithinQuietHours(23, 23, 5), isTrue);
+    expect(NotificationService.isWithinQuietHours(2, 23, 5), isTrue);
+    expect(NotificationService.isWithinQuietHours(5, 23, 5), isFalse);
+    expect(NotificationService.isWithinQuietHours(14, 23, 5), isFalse);
+    expect(NotificationService.isWithinQuietHours(10, 9, 12), isTrue);
+    expect(NotificationService.isWithinQuietHours(12, 9, 12), isFalse);
   });
 
   testWidgets('App launches in RTL Arabic with all 5 navigation tabs', (tester) async {

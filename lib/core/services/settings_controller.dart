@@ -76,6 +76,7 @@ class SettingsController extends ChangeNotifier {
   int quietEndHour = 5;
   bool notificationSound = true;
   bool notificationVibrate = true;
+  bool lockScreenDhikrEnabled = true;
 
   // المدينة الافتراضية لمواقيت الصلاة (الهيئة المصرية العامة للمساحة)
   String cityName = 'القاهرة، مصر';
@@ -231,6 +232,7 @@ class SettingsController extends ChangeNotifier {
     quietEndHour = p.getInt('notif_quiet_end') ?? 5;
     notificationSound = p.getBool('notif_sound') ?? true;
     notificationVibrate = p.getBool('notif_vibrate') ?? true;
+    lockScreenDhikrEnabled = p.getBool('notif_lock_screen') ?? true;
 
     cityName = p.getString('city_name') ?? 'القاهرة، مصر';
     latitude = p.getDouble('city_lat') ?? 30.0444;
@@ -572,6 +574,7 @@ class SettingsController extends ChangeNotifier {
     int? quietEnd,
     bool? sound,
     bool? vibrate,
+    bool? lockScreenEnabled,
   }) async {
     if (enabled != null) {
       notificationsEnabled = enabled;
@@ -608,6 +611,10 @@ class SettingsController extends ChangeNotifier {
       notificationVibrate = vibrate;
       await _prefs?.setBool('notif_vibrate', vibrate);
     }
+    if (lockScreenEnabled != null) {
+      lockScreenDhikrEnabled = lockScreenEnabled;
+      await _prefs?.setBool('notif_lock_screen', lockScreenEnabled);
+    }
     notifyListeners();
     await _syncNotifications();
   }
@@ -622,6 +629,7 @@ class SettingsController extends ChangeNotifier {
       quietEndHour: quietEndHour,
       sound: notificationSound,
       vibrate: notificationVibrate,
+      lockScreenEnabled: lockScreenDhikrEnabled,
     );
   }
 

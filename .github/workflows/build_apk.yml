@@ -1,4 +1,4 @@
-name: Build Android Release APK
+name: Build Android Release APK & Play Store AAB
 
 on:
   workflow_dispatch:
@@ -9,14 +9,14 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -35,29 +35,61 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Build Release APK
+      - name: Decode optional Play Store upload keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "SIGNING_MODE=release-upload-key" >> "$GITHUB_ENV"
+            echo "Using production Play Store upload keystore."
+          else
+            echo "SIGNING_MODE=debug-fallback" >> "$GITHUB_ENV"
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured; falling back to debug signature (see PLAY_STORE_GUIDE.md for Play Store signing)."
+          fi
+
+      - name: Build Release APK (Direct Install)
         run: flutter build apk --release
 
-      - name: Verify & copy APK
+      - name: Build Release AAB (Google Play Store)
+        run: flutter build appbundle --release
+
+      - name: Verify & copy APK and AAB
         run: |
           ls -lh build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v5.1.0.apk
+          ls -lh build/app/outputs/bundle/release/app-release.aab
+          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v6.0.0.apk
+          cp build/app/outputs/bundle/release/app-release.aab noor-quran-sunnah-v6.0.0.aab
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v5.1.0-apk
-          path: noor-quran-sunnah-v5.1.0.apk
+          name: noor-quran-sunnah-v6.0.0-apk
+          path: noor-quran-sunnah-v6.0.0.apk
           retention-days: 90
 
-      - name: Publish Direct Download Release
+      - name: Upload AAB Artifact (Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-quran-sunnah-v6.0.0-aab
+          path: noor-quran-sunnah-v6.0.0.aab
+          retention-days: 90
+
+      - name: Publish Direct Download Release (APK + AAB)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete v5.1.0 --yes 2>/dev/null || true
-          git tag -f v5.1.0
-          git push -f origin v5.1.0
-          gh release create v5.1.0 noor-quran-sunnah-v5.1.0.apk \
-            --title "نور القرآن والسنة v5.1.0 - ضبط مقاسات المصحف والزخارف الإسلامية + تقوية الذكر العائم فوق التطبيقات" \
-            --notes "الإصدار 5.1.0: (1) توحيد مقاسات خطوط مصحف المدينة الرسمي QCF4 وتصغير البسملة واسم السورة لتتناسب تماماً داخل الخرطوشة المزخرفة، (2) إضافة زخارف ونجوم إسلامية ثمانية على البرواز وشريط السورة وورود الآيات، (3) تقوية خدمة الذكر العائم للعمل فوق المتصفح وواتساب ويوتيوب على هواتف سامسونج وأندرويد 12–16 (منبّه دقيق + خدمة صامتة + استثناء البطارية + اختبار بعد 3 ثوانٍ + إغلاق بالزر X أو السحب لأسفل/جانباً)، (4) صيانة شاملة وحفظ إعدادات التقويم الهجري وتوقيت الهاتف. تطوير عبده هانى (01003454792)." \
+          gh release delete v6.0.0 --yes 2>/dev/null || true
+          git tag -f v6.0.0
+          git push -f origin v6.0.0
+          gh release create v6.0.0 noor-quran-sunnah-v6.0.0.apk noor-quran-sunnah-v6.0.0.aab \
+            --title "نور القرآن والسنة v6.0.0 - عرض الذكر على شاشة القفل + إصلاح كامل للإشعارات + نسختا APK و AAB لمتجر Play" \
+            --notes "الإصدار 6.0.0 (حالة التوقيع: ${SIGNING_MODE}): (1) عرض بطاقة الذكر الفاخرة مباشرة فوق شاشة القفل عند غلق الهاتف عبر DhikrLockScreenActivity و USE_FULL_SCREEN_INTENT مع إيقاظ الشاشة وأزرار (ذكر آخر، نسخ، فتح التطبيق، إغلاق X، والسحب للأسفل)، (2) إصلاح شامل لمحرك الإشعارات: إصلاح خطأ توقيت ساعات الهدوء UTC، إصلاح BigTextStyleInformation، قنوات مستقلة لأندرويد 8+ حسب الصوت والاهتزاز، ومنع تكرار الإشعارات بين AlarmManager و KeepAlive و Workmanager، (3) إضافة اختبار شاشة القفل بعد 5 ثوانٍ ولوحة جاهزية من 4 خطوات، (4) صفحة سياسة الخصوصية والأذونات + جاهزية Google Play ودليل PLAY_STORE_GUIDE.md، (5) إصدار نسختين: ملف APK للتثبيت المباشر وملف AAB لمتجر Google Play. تطوير عبده هانى (01003454792)." \
             --latest

@@ -8,6 +8,7 @@ import '../../core/widgets/developer_card.dart';
 import '../notifications/dhikr_alerts_screen.dart';
 import '../quran/widgets/mushaf_frame.dart';
 import '../quran/widgets/reciter_picker_sheet.dart';
+import 'privacy_policy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final SettingsController settings;
@@ -332,7 +333,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       leading: Icon(Icons.notifications_active_rounded,
                           color: cs.primary),
                       title: const Text(
-                        'تنبيهات الأذكار على شاشة الجوال',
+                        'تنبيهات الأذكار وشاشة القفل',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
@@ -370,6 +371,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       subtitle: Text(s.activeTafsir.name),
                       trailing: const Icon(Icons.chevron_left_rounded),
                       onTap: () => _pickTafsir(context),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.verified_user_rounded,
+                          color: cs.primary),
+                      title: const Text(
+                        'سياسة الخصوصية والأذونات',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: const Text('متوافق مع معايير متجر Google Play'),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const PrivacyPolicyScreen(),
+                        ),
+                      ),
                     ),
                     const Divider(height: 1),
                     ListTile(

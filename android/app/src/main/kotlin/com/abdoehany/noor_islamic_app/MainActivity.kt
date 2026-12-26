@@ -39,6 +39,30 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(true)
                     }
+                    "canUseFullScreenIntent" -> {
+                        result.success(DhikrAlertNotifier.canUseFullScreenIntent(this))
+                    }
+                    "requestFullScreenIntentPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                Uri.parse("package:$packageName")
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { startActivity(intent) }.onFailure {
+                                runCatching {
+                                    startActivity(
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        result.success(true)
+                    }
                     "isIgnoringBatteryOptimizations" -> {
                         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                         val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -91,9 +115,9 @@ class MainActivity : FlutterActivity() {
                     }
                     "showOverlayNow" -> {
                         val text = call.argument<String>("text")
-                            ?: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ"
+                            ?: DhikrAlertNotifier.pickRandomDhikr(this)
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
-                            DhikrOverlayAlarmReceiver.launchOverlay(this, text)
+                            DhikrAlertNotifier.launchOverlay(this, text, playFeedback = true)
                             result.success(true)
                         } else {
                             result.success(false)
@@ -102,23 +126,54 @@ class MainActivity : FlutterActivity() {
                     "showOverlayDelayed" -> {
                         val seconds = call.argument<Int>("seconds") ?: 3
                         val text = call.argument<String>("text")
-                            ?: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ"
+                            ?: DhikrAlertNotifier.pickRandomDhikr(this)
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
-                            DhikrOverlayAlarmReceiver.scheduleDelayedTest(this, seconds, text)
-                            val prefs = getSharedPreferences(DhikrOverlayAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-                            if (prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_KEEP_ALIVE, true)) {
-                                DhikrOverlayKeepAliveService.start(this, delayTestSeconds = seconds)
+                            DhikrOverlayAlarmReceiver.scheduleDelayedTest(
+                                this,
+                                seconds,
+                                text,
+                                forceLockScreen = false
+                            )
+                            val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+                            if (prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true)) {
+                                DhikrOverlayKeepAliveService.start(
+                                    this,
+                                    delayTestSeconds = seconds,
+                                    forceLockScreen = false,
+                                    testText = text
+                                )
                             }
                             result.success(true)
                         } else {
                             result.success(false)
                         }
                     }
+                    "showLockScreenDelayed" -> {
+                        val seconds = call.argument<Int>("seconds") ?: 5
+                        val text = call.argument<String>("text")
+                            ?: DhikrAlertNotifier.pickRandomDhikr(this)
+                        DhikrOverlayAlarmReceiver.scheduleDelayedTest(
+                            this,
+                            seconds,
+                            text,
+                            forceLockScreen = true
+                        )
+                        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+                        if (prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true)) {
+                            DhikrOverlayKeepAliveService.start(
+                                this,
+                                delayTestSeconds = seconds,
+                                forceLockScreen = true,
+                                testText = text
+                            )
+                        }
+                        result.success(true)
+                    }
                     "setKeepAliveEnabled" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
-                        val prefs = getSharedPreferences(DhikrOverlayAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-                        prefs.edit().putBoolean(DhikrOverlayAlarmReceiver.KEY_KEEP_ALIVE, enabled).apply()
-                        val masterEnabled = prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_ENABLED, true)
+                        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+                        prefs.edit().putBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, enabled).apply()
+                        val masterEnabled = prefs.getBoolean(DhikrAlertNotifier.KEY_ENABLED, true)
                         if (enabled && masterEnabled) {
                             DhikrOverlayKeepAliveService.start(this)
                         } else {
@@ -127,8 +182,18 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "isKeepAliveEnabled" -> {
-                        val prefs = getSharedPreferences(DhikrOverlayAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-                        result.success(prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_KEEP_ALIVE, true))
+                        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+                        result.success(prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true))
+                    }
+                    "setLockScreenEnabled" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: true
+                        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+                        prefs.edit().putBoolean(DhikrAlertNotifier.KEY_LOCK_SCREEN_ENABLED, enabled).apply()
+                        result.success(true)
+                    }
+                    "isLockScreenEnabled" -> {
+                        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+                        result.success(prefs.getBoolean(DhikrAlertNotifier.KEY_LOCK_SCREEN_ENABLED, true))
                     }
                     "scheduleOverlayAlerts" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: true
@@ -136,25 +201,31 @@ class MainActivity : FlutterActivity() {
                         val quietEnabled = call.argument<Boolean>("quietEnabled") ?: true
                         val quietStart = call.argument<Int>("quietStart") ?: 23
                         val quietEnd = call.argument<Int>("quietEnd") ?: 5
+                        val sound = call.argument<Boolean>("sound") ?: true
+                        val vibrate = call.argument<Boolean>("vibrate") ?: true
+                        val lockScreenEnabled = call.argument<Boolean>("lockScreenEnabled") ?: true
                         val dhikrs = call.argument<List<String>>("dhikrs") ?: emptyList()
 
                         val prefs = getSharedPreferences(
-                            DhikrOverlayAlarmReceiver.PREFS_NAME,
+                            DhikrAlertNotifier.PREFS_NAME,
                             Context.MODE_PRIVATE
                         )
-                        val keepAlive = prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_KEEP_ALIVE, true)
+                        val keepAlive = prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true)
                         prefs.edit()
-                            .putBoolean(DhikrOverlayAlarmReceiver.KEY_ENABLED, enabled)
-                            .putInt(DhikrOverlayAlarmReceiver.KEY_INTERVAL, interval)
-                            .putBoolean(DhikrOverlayAlarmReceiver.KEY_QUIET_ENABLED, quietEnabled)
-                            .putInt(DhikrOverlayAlarmReceiver.KEY_QUIET_START, quietStart)
-                            .putInt(DhikrOverlayAlarmReceiver.KEY_QUIET_END, quietEnd)
-                            .putStringSet(DhikrOverlayAlarmReceiver.KEY_DHIKRS, dhikrs.toSet())
+                            .putBoolean(DhikrAlertNotifier.KEY_ENABLED, enabled)
+                            .putInt(DhikrAlertNotifier.KEY_INTERVAL, interval)
+                            .putBoolean(DhikrAlertNotifier.KEY_QUIET_ENABLED, quietEnabled)
+                            .putInt(DhikrAlertNotifier.KEY_QUIET_START, quietStart)
+                            .putInt(DhikrAlertNotifier.KEY_QUIET_END, quietEnd)
+                            .putBoolean(DhikrAlertNotifier.KEY_SOUND, sound)
+                            .putBoolean(DhikrAlertNotifier.KEY_VIBRATE, vibrate)
+                            .putBoolean(DhikrAlertNotifier.KEY_LOCK_SCREEN_ENABLED, lockScreenEnabled)
+                            .putStringSet(DhikrAlertNotifier.KEY_DHIKRS, dhikrs.toSet())
                             .apply()
 
                         if (enabled) {
                             DhikrOverlayAlarmReceiver.scheduleNext(this, interval)
-                            if (keepAlive && (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))) {
+                            if (keepAlive) {
                                 DhikrOverlayKeepAliveService.start(this)
                             }
                         } else {

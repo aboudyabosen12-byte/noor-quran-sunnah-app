@@ -12,15 +12,13 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.util.Calendar
-import kotlin.random.Random
 
 /**
- * خدمة خفيفة صامتة في الخلفية تضمن عدم قتل منبّه الذكر العائم من قبل سامسونج One UI / شاومي / أندرويد 14-16
- * وتعرض بطاقة الذكر فوق جميع التطبيقات (المتصفح، واتساب، يوتيوب...) في الموعد المحدد بدقة
+ * خدمة خفيفة صامتة في الخلفية تضمن عدم قتل منبّه الذكر العائم أو تنبيه شاشة القفل
+ * من قبل سامسونج One UI / شاومي / أندرويد 14-16
  */
 class DhikrOverlayKeepAliveService : Service() {
 
@@ -29,15 +27,15 @@ class DhikrOverlayKeepAliveService : Service() {
 
     private val tickRunnable = object : Runnable {
         override fun run() {
-            val prefs = getSharedPreferences(DhikrOverlayAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-            val enabled = prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_ENABLED, true)
-            val keepAlive = prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_KEEP_ALIVE, true)
+            val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+            val enabled = prefs.getBoolean(DhikrAlertNotifier.KEY_ENABLED, true)
+            val keepAlive = prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true)
             if (!enabled || !keepAlive) {
                 stopSelf()
                 return
             }
 
-            intervalMinutes = prefs.getInt(DhikrOverlayAlarmReceiver.KEY_INTERVAL, 15).coerceIn(1, 240)
+            intervalMinutes = prefs.getInt(DhikrAlertNotifier.KEY_INTERVAL, 15).coerceIn(1, 240)
             showDhikrIfAllowed(this@DhikrOverlayKeepAliveService)
             handler.postDelayed(this, intervalMinutes * 60_000L)
         }
@@ -46,28 +44,33 @@ class DhikrOverlayKeepAliveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val prefs = getSharedPreferences(DhikrOverlayAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-        val enabled = prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_ENABLED, true)
-        val keepAlive = prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_KEEP_ALIVE, true)
+        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean(DhikrAlertNotifier.KEY_ENABLED, true)
+        val keepAlive = prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true)
 
         if (!enabled || !keepAlive || intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        intervalMinutes = prefs.getInt(DhikrOverlayAlarmReceiver.KEY_INTERVAL, 15).coerceIn(1, 240)
+        intervalMinutes = prefs.getInt(DhikrAlertNotifier.KEY_INTERVAL, 15).coerceIn(1, 240)
         startAsForeground(intervalMinutes)
 
         handler.removeCallbacks(tickRunnable)
         handler.postDelayed(tickRunnable, intervalMinutes * 60_000L)
 
-        // دعم اختبار مؤجّل لعدة ثوانٍ حتى يخرج المستخدم من التطبيق ويرى الذكر فوق الشاشة!
+        // دعم اختبار مؤجّل لعدة ثوانٍ (فوق التطبيقات أو على شاشة القفل)
         val delaySeconds = intent?.getIntExtra(EXTRA_DELAY_TEST_SECONDS, 0) ?: 0
+        val forceLock = intent?.getBooleanExtra(EXTRA_FORCE_LOCK_TEST, false) ?: false
+        val testText = intent?.getStringExtra(EXTRA_TEST_TEXT)
         if (delaySeconds > 0) {
             handler.postDelayed({
-                val pool = DhikrOverlayAlarmReceiver.getDhikrPool(this)
-                val text = pool[Random.nextInt(pool.size)]
-                DhikrOverlayAlarmReceiver.launchOverlay(this, text)
+                DhikrAlertNotifier.dispatch(
+                    context = this,
+                    dhikrText = testText ?: DhikrAlertNotifier.pickRandomDhikr(this),
+                    isTest = true,
+                    forceLockScreen = forceLock
+                )
             }, delaySeconds * 1000L)
         }
 
@@ -79,13 +82,14 @@ class DhikrOverlayKeepAliveService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "خدمة الذكر العائم فوق التطبيقات",
+                "خدمة الذكر العائم وشاشة القفل",
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "إشعار صامت لضمان استمرار ظهور الأذكار فوق جميع التطبيقات"
+                description = "إشعار صامت لضمان استمرار ظهور الأذكار فوق التطبيقات وعلى شاشة القفل"
                 setShowBadge(false)
                 setSound(null, null)
                 enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
             }
             nm.createNotificationChannel(ch)
         }
@@ -109,9 +113,10 @@ class DhikrOverlayKeepAliveService : Service() {
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("نور القرآن • الذكر العائم نشط")
-            .setContentText("يظهر ذكر على شاشة جوالك $intervalText فوق التطبيقات")
+            .setContentTitle("نور القرآن • تذكير الأذكار نشط")
+            .setContentText("يظهر ذكر على الشاشة وشاشة القفل $intervalText")
             .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(pi)
@@ -134,26 +139,33 @@ class DhikrOverlayKeepAliveService : Service() {
         private const val NOTIF_ID = 7721
         const val ACTION_STOP = "com.abdoehany.noor_islamic_app.STOP_KEEP_ALIVE"
         const val EXTRA_DELAY_TEST_SECONDS = "delay_test_seconds"
+        const val EXTRA_FORCE_LOCK_TEST = "force_lock_test"
+        const val EXTRA_TEST_TEXT = "test_text"
 
         fun showDhikrIfAllowed(context: Context) {
-            val prefs = context.getSharedPreferences(DhikrOverlayAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-            if (prefs.getBoolean(DhikrOverlayAlarmReceiver.KEY_QUIET_ENABLED, true)) {
+            val prefs = context.getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(DhikrAlertNotifier.KEY_QUIET_ENABLED, true)) {
                 val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                val start = prefs.getInt(DhikrOverlayAlarmReceiver.KEY_QUIET_START, 23)
-                val end = prefs.getInt(DhikrOverlayAlarmReceiver.KEY_QUIET_END, 5)
+                val start = prefs.getInt(DhikrAlertNotifier.KEY_QUIET_START, 23)
+                val end = prefs.getInt(DhikrAlertNotifier.KEY_QUIET_END, 5)
                 val isQuiet = if (start < end) (hour in start until end) else (hour >= start || hour < end)
                 if (isQuiet) return
             }
-            val pool = DhikrOverlayAlarmReceiver.getDhikrPool(context)
-            val dhikr = pool[Random.nextInt(pool.size)]
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)) {
-                DhikrOverlayAlarmReceiver.launchOverlay(context, dhikr)
-            }
+            DhikrAlertNotifier.dispatch(context = context, isTest = false, forceLockScreen = false)
         }
 
-        fun start(context: Context, delayTestSeconds: Int = 0) {
+        fun start(
+            context: Context,
+            delayTestSeconds: Int = 0,
+            forceLockScreen: Boolean = false,
+            testText: String? = null
+        ) {
             val intent = Intent(context, DhikrOverlayKeepAliveService::class.java).apply {
-                if (delayTestSeconds > 0) putExtra(EXTRA_DELAY_TEST_SECONDS, delayTestSeconds)
+                if (delayTestSeconds > 0) {
+                    putExtra(EXTRA_DELAY_TEST_SECONDS, delayTestSeconds)
+                    putExtra(EXTRA_FORCE_LOCK_TEST, forceLockScreen)
+                    if (testText != null) putExtra(EXTRA_TEST_TEXT, testText)
+                }
             }
             runCatching {
                 ContextCompat.startForegroundService(context, intent)

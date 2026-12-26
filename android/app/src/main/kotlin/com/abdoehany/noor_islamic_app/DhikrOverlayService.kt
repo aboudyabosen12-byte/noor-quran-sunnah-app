@@ -50,6 +50,16 @@ class DhikrOverlayService : Service() {
             return START_NOT_STICKY
         }
 
+        val playFeedback = intent?.getBooleanExtra(EXTRA_PLAY_FEEDBACK, false) ?: false
+        if (playFeedback) {
+            val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+            DhikrAlertNotifier.playSoftFeedback(
+                this,
+                sound = prefs.getBoolean(DhikrAlertNotifier.KEY_SOUND, true),
+                vibrate = prefs.getBoolean(DhikrAlertNotifier.KEY_VIBRATE, true)
+            )
+        }
+
         showFloatingCard(text)
         return START_NOT_STICKY
     }
@@ -336,6 +346,7 @@ class DhikrOverlayService : Service() {
 
     companion object {
         const val EXTRA_DHIKR_TEXT = "extra_dhikr_text"
-        private const val AUTO_DISMISS_MS = 12_000L
+        const val EXTRA_PLAY_FEEDBACK = "extra_play_feedback"
+        private const val AUTO_DISMISS_MS = 14_000L
     }
 }
