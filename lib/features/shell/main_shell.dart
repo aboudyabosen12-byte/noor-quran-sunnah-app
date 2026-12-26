@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/services/audio_service.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/services/overlay_bridge.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/widgets/dhikr_overlay_banner.dart';
 import '../adhkar/adhkar_home_screen.dart';
@@ -17,8 +19,39 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ensureNotificationsReadyOnLaunch();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.settings.notificationsEnabled) {
+      widget.settings.syncNotifications();
+    }
+  }
+
+  Future<void> _ensureNotificationsReadyOnLaunch() async {
+    if (!widget.settings.notificationsEnabled) return;
+    final enabled = await OverlayBridge.areNotificationsEnabled();
+    if (!enabled) {
+      await NotificationService.instance.requestPermissions();
+    }
+    await widget.settings.syncNotifications();
+  }
 
   void _setTab(int i) => setState(() => _index = i);
 

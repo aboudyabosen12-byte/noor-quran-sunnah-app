@@ -82,21 +82,23 @@ class MushafOrnateFrame extends StatelessWidget {
             ),
           ),
 
-          // البرواز الإسلامي المسنن المزخرف المحيط بكامل الصفحة
+          // البرواز الإسلامي المسنن المزخرف المحيط بكامل الصفحة (مع كاش رسومي RepaintBoundary لسلاسة التقليب)
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: CustomPaint(
-                painter: _ScallopedMushafFramePainter(
-                  bandColor: borderColor,
-                  accentColor: darkAccent,
-                  softColor: frame.secondary,
-                  paperBg: paper.background,
-                  isDark: paper.isDark,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 23, 24, 23),
-                  child: child,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _ScallopedMushafFramePainter(
+                    bandColor: borderColor,
+                    accentColor: darkAccent,
+                    softColor: frame.secondary,
+                    paperBg: paper.background,
+                    isDark: paper.isDark,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 23, 24, 23),
+                    child: child,
+                  ),
                 ),
               ),
             ),

@@ -15,15 +15,17 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import kotlin.math.max
 import kotlin.random.Random
 
 /**
- * المنسّق المركزي لإشعارات وتنبيهات الذكر في التطبيق (الإصدار 6.0):
+ * المنسّق المركزي لإشعارات وتنبيهات الذكر في التطبيق (الإصدار 6.1):
  * - إذا كان الهاتف مقفولاً أو الشاشة مطفأة: يوقظ الشاشة ويعرض بطاقة الذكر الفاخرة على شاشة القفل
  *   عبر fullScreenIntent + DhikrLockScreenActivity (مع إشعار عام مرئي على شاشة القفل كطبقة ثانية)
  * - إذا كان الهاتف مفتوحاً: يعرض بطاقة الذكر العائمة فوق التطبيقات (DhikrOverlayService)
- * - يمنع التكرار بين المنبّه الدقيق والخدمة الصامتة عبر طابع زمني مشترك (cooldown)
+ *   مع ارتداد آمن لإشعار عام عالي الأولوية إذا رفض أندرويد 12+ تشغيل الخدمة من الخلفية
+ * - يمنع التكرار بين المنبّه الدقيق والخدمة الصامتة واختبارات التأجيل عبر طوابع زمنية مشتركة
  */
 object DhikrAlertNotifier {
 
@@ -39,9 +41,16 @@ object DhikrAlertNotifier {
     const val KEY_VIBRATE = "vibrate_enabled"
     const val KEY_DHIKRS = "dhikrs"
     const val KEY_LAST_SHOWN_MS = "last_shown_ms"
+    const val KEY_LAST_TEST_MS = "last_test_ms"
 
     private const val CHANNEL_PREFIX = "noor_dhikr_alert_"
     private const val LOCK_NOTIF_ID = 7730
+
+    fun areNotificationsEnabled(context: Context): Boolean {
+        return runCatching {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        }.getOrDefault(true)
+    }
 
     fun isScreenLockedOrOff(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -81,6 +90,7 @@ object DhikrAlertNotifier {
                     description = "تنبيهات دورية لإظهار الأذكار على شاشة القفل وفوق التطبيقات"
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     enableVibration(vibrate)
+                    setBypassDnd(false)
                     if (vibrate) {
                         vibrationPattern = longArrayOf(0, 180, 110, 180)
                     }
@@ -103,9 +113,6 @@ object DhikrAlertNotifier {
         return channelId
     }
 
-    /**
-     * يطلق نغمة خفيفة واهتزازاً لطيفاً حسب إعدادات المستخدم عند عرض الذكر
-     */
     fun playSoftFeedback(context: Context, sound: Boolean, vibrate: Boolean) {
         if (vibrate) {
             runCatching {
@@ -141,7 +148,7 @@ object DhikrAlertNotifier {
 
     /**
      * إرسال تنبيه الذكر بالطريقة الأنسب حسب حالة الهاتف (مقفول أم مفتوح)
-     * @param isTest إذا كان true يتجاوز ساعات الهدوء وفحص منع التكرار
+     * @param isTest إذا كان true يتجاوز ساعات الهدوء، مع منع التكرار خلال 3.5 ثانية
      * @param forceLockScreen إذا كان true يعرض بطاقة شاشة القفل حتى لو كانت الشاشة مفتوحة
      */
     fun dispatch(
@@ -151,10 +158,16 @@ object DhikrAlertNotifier {
         forceLockScreen: Boolean = false
     ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (!isTest) {
+        val now = System.currentTimeMillis()
+        if (isTest) {
+            val lastTest = prefs.getLong(KEY_LAST_TEST_MS, 0L)
+            if (lastTest > 0L && now - lastTest < 3_500L) {
+                return
+            }
+            prefs.edit().putLong(KEY_LAST_TEST_MS, now).apply()
+        } else {
             if (!prefs.getBoolean(KEY_ENABLED, true)) return
             val intervalMinutes = prefs.getInt(KEY_INTERVAL, 15).coerceIn(1, 240)
-            val now = System.currentTimeMillis()
             val lastShown = prefs.getLong(KEY_LAST_SHOWN_MS, 0L)
             val cooldownMs = max(25_000L, (intervalMinutes * 60_000L * 0.65).toLong())
             if (lastShown > 0L && now - lastShown < cooldownMs) {
@@ -167,7 +180,7 @@ object DhikrAlertNotifier {
         val vibrate = prefs.getBoolean(KEY_VIBRATE, true)
         val lockEnabled = prefs.getBoolean(KEY_LOCK_SCREEN_ENABLED, true)
 
-        prefs.edit().putLong(KEY_LAST_SHOWN_MS, System.currentTimeMillis()).apply()
+        prefs.edit().putLong(KEY_LAST_SHOWN_MS, now).apply()
 
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         @Suppress("DEPRECATION")
@@ -185,7 +198,11 @@ object DhikrAlertNotifier {
         } else {
             val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
             if (canOverlay) {
-                launchOverlay(context, text, playFeedback = true)
+                val started = launchOverlay(context, text, playFeedback = true)
+                // ارتداد مضمون إلى إشعار عالي الأولوية إذا رفض أندرويد تشغيل الخدمة من الخلفية
+                if (!started) {
+                    postPublicNotification(context, text, sound, vibrate, withFullScreenIntent = false)
+                }
             } else {
                 postPublicNotification(context, text, sound, vibrate, withFullScreenIntent = false)
             }
@@ -198,15 +215,13 @@ object DhikrAlertNotifier {
         sound: Boolean,
         vibrate: Boolean
     ) {
-        // 1) نشر إشعار عام عالي الأولوية مع fullScreenIntent ليظهر على شاشة القفل ويوقظها
         postPublicNotification(context, dhikrText, sound, vibrate, withFullScreenIntent = true)
 
-        // 2) إطلاق نشاط شاشة القفل مباشرة كطبقة تأكيد إضافية لهواتف سامسونج/شاومي عند منح إذن الظهور فوق التطبيقات
         val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
         if (canOverlay || canUseFullScreenIntent(context)) {
             val lockIntent = Intent(context, DhikrLockScreenActivity::class.java).apply {
                 putExtra(DhikrLockScreenActivity.EXTRA_DHIKR_TEXT, dhikrText)
-                putExtra(DhikrLockScreenActivity.EXTRA_PLAY_FEEDBACK, false) // تم التشغيل عبر الإشعار
+                putExtra(DhikrLockScreenActivity.EXTRA_PLAY_FEEDBACK, !areNotificationsEnabled(context))
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -217,12 +232,14 @@ object DhikrAlertNotifier {
         }
     }
 
-    fun launchOverlay(context: Context, text: String, playFeedback: Boolean = false) {
+    fun launchOverlay(context: Context, text: String, playFeedback: Boolean = false): Boolean {
         val serviceIntent = Intent(context, DhikrOverlayService::class.java).apply {
             putExtra(DhikrOverlayService.EXTRA_DHIKR_TEXT, text)
             putExtra(DhikrOverlayService.EXTRA_PLAY_FEEDBACK, playFeedback)
         }
-        runCatching { context.startService(serviceIntent) }
+        return runCatching {
+            context.startService(serviceIntent) != null
+        }.getOrDefault(false)
     }
 
     fun postPublicNotification(

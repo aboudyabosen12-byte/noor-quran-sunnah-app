@@ -40,6 +40,9 @@ class DhikrOverlayAlarmReceiver : BroadcastReceiver() {
             if (!enabled) return
             val intervalMinutes = prefs.getInt(KEY_INTERVAL, 15).coerceIn(1, 240)
             scheduleNext(context, intervalMinutes)
+            if (prefs.getBoolean(KEY_KEEP_ALIVE, true)) {
+                DhikrOverlayKeepAliveService.start(context)
+            }
 
             // احترام ساعات الهدوء الليلية للتنبيهات الدورية
             if (prefs.getBoolean(KEY_QUIET_ENABLED, true)) {

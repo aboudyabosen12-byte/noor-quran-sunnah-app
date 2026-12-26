@@ -293,7 +293,8 @@ class NotificationService {
       // جدولة إشعارات عامة (VISIBILITY_PUBLIC) مرئية على شاشة القفل
       // في أندرويد نجدولها بفاصل إزاحة لطيف كطبقة احتياطية عندما لا تتوفر خدمة Overlay
       final canDrawOverlay = await OverlayBridge.canDrawOverlays();
-      final shouldSchedulePlugin = !canDrawOverlay;
+      final keepAlive = await OverlayBridge.isKeepAliveEnabled();
+      final shouldSchedulePlugin = !canDrawOverlay || !keepAlive;
 
       if (shouldSchedulePlugin) {
         while (created < 24 && attempts < 120) {

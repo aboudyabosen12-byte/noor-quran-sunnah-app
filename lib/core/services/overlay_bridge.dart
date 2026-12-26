@@ -10,6 +10,23 @@ class OverlayBridge {
 
   static bool get _supported => !kIsWeb && Platform.isAndroid;
 
+  static Future<bool> areNotificationsEnabled() async {
+    if (!_supported) return true;
+    try {
+      return (await _channel.invokeMethod<bool>('areNotificationsEnabled')) ??
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> openNotificationSettings() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('openNotificationSettings');
+    } catch (_) {}
+  }
+
   static Future<bool> canDrawOverlays() async {
     if (!_supported) return false;
     try {

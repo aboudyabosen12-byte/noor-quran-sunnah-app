@@ -83,7 +83,7 @@ class DhikrOverlayKeepAliveService : Service() {
             val ch = NotificationChannel(
                 CHANNEL_ID,
                 "خدمة الذكر العائم وشاشة القفل",
-                NotificationManager.IMPORTANCE_MIN
+                NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "إشعار صامت لضمان استمرار ظهور الأذكار فوق التطبيقات وعلى شاشة القفل"
                 setShowBadge(false)
@@ -115,7 +115,7 @@ class DhikrOverlayKeepAliveService : Service() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("نور القرآن • تذكير الأذكار نشط")
             .setContentText("يظهر ذكر على الشاشة وشاشة القفل $intervalText")
-            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOngoing(true)
             .setSilent(true)

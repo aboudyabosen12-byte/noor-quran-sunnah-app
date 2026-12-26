@@ -1,10 +1,10 @@
-/// ثوابت تطبيق نور القرآن والسنة (الإصدار 6.0)
+/// ثوابت تطبيق نور القرآن والسنة (الإصدار 6.1)
 class AppConstants {
   AppConstants._();
 
   static const String appName = 'نور القرآن والسنة';
-  static const String appTagline = 'مصحف المدينة الرسمي QCF4 ومواقيت الصلاة والتقويم الهجري والميلادي والأذكار وشاشة القفل';
-  static const String appVersion = '6.0.0';
+  static const String appTagline = 'مصحف المدينة الرسمي QCF4 وفهرسه المطبوع ومواقيت الصلاة والأذكار وشاشة القفل';
+  static const String appVersion = '6.1.0';
 
   // بيانات مطور التطبيق
   static const String developerName = 'عبده هانى';

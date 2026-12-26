@@ -20,6 +20,7 @@ class DhikrAlertsScreen extends StatefulWidget {
 
 class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
     with WidgetsBindingObserver {
+  bool _notifAllowed = true;
   bool _canDrawOverlay = false;
   bool _canFullScreen = true;
   bool _ignoringBattery = false;
@@ -45,12 +46,13 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _refreshStatuses();
+      _refreshStatuses(syncAfter: true);
     }
   }
 
-  Future<void> _refreshStatuses() async {
+  Future<void> _refreshStatuses({bool syncAfter = false}) async {
     final results = await Future.wait([
+      OverlayBridge.areNotificationsEnabled(),
       OverlayBridge.canDrawOverlays(),
       OverlayBridge.canUseFullScreenIntent(),
       OverlayBridge.isIgnoringBatteryOptimizations(),
@@ -59,13 +61,25 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
     ]);
     if (!mounted) return;
     setState(() {
-      _canDrawOverlay = results[0];
-      _canFullScreen = results[1];
-      _ignoringBattery = results[2];
-      _canExactAlarm = results[3];
-      _keepAlive = results[4];
+      _notifAllowed = results[0];
+      _canDrawOverlay = results[1];
+      _canFullScreen = results[2];
+      _ignoringBattery = results[3];
+      _canExactAlarm = results[4];
+      _keepAlive = results[5];
       _checking = false;
     });
+    if (syncAfter && settings.notificationsEnabled) {
+      await settings.syncNotifications();
+    }
+  }
+
+  Future<void> _enableNotifications() async {
+    final granted = await NotificationService.instance.requestPermissions();
+    if (!granted) {
+      await OverlayBridge.openNotificationSettings();
+    }
+    await _refreshStatuses(syncAfter: true);
   }
 
   String _formatInterval(int mins) {
@@ -104,6 +118,10 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
   }
 
   Future<void> _testLockScreenAfter5Seconds() async {
+    if (!_notifAllowed) {
+      await _enableNotifications();
+      return;
+    }
     final pool = AdhkarData.allAlertDhikrs(settings.notificationGroups);
     final dhikr = pool[Random().nextInt(pool.length)];
     final ok = await OverlayBridge.showLockScreenDelayed(dhikr, seconds: 5);
@@ -125,7 +143,8 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
     final cs = Theme.of(context).colorScheme;
     final s = settings;
     final poolNames = AdhkarData.alertPools.keys.toList();
-    final allReady = _canDrawOverlay &&
+    final allReady = _notifAllowed &&
+        _canDrawOverlay &&
         _canFullScreen &&
         _ignoringBattery &&
         _canExactAlarm;
@@ -137,14 +156,14 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
           IconButton(
             tooltip: 'تحديث حالة الصلاحيات',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: _refreshStatuses,
+            onPressed: () => _refreshStatuses(syncAfter: true),
           ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          // لوحة جاهزية من 4 خطوات (فوق التطبيقات + شاشة القفل + البطارية + المنبّه الدقيق)
+          // لوحة جاهزية من 5 خطوات (تشمل إذن الإشعارات الأساسي لمنع أي حجب صامت على سامسونج/أندرويد 13+)
           Card(
             color: allReady
                 ? const Color(0xFF0E6E54).withValues(alpha: 0.10)
@@ -168,7 +187,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                       Icon(
                         allReady
                             ? Icons.verified_rounded
-                            : Icons.lock_clock_rounded,
+                            : Icons.notifications_active_rounded,
                         color: allReady
                             ? const Color(0xFF0E6E54)
                             : const Color(0xFF8C6214),
@@ -180,8 +199,8 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                           _checking
                               ? 'جاري فحص جاهزية الهاتف...'
                               : allReady
-                                  ? 'ممتاز ✓ الذكر جاهز فوق التطبيقات وشاشة القفل'
-                                  : 'خطوات تشغيل الذكر فوق التطبيقات وشاشة القفل',
+                                  ? 'ممتاز ✓ الإشعارات والذكر العائم وشاشة القفل جاهزة تماماً'
+                                  : 'فعّل الأذونات التالية ليظهر الذكر دائماً بدون توقف',
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14.5,
@@ -192,7 +211,15 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   ),
                   const SizedBox(height: 10),
                   _PermissionRow(
-                    title: '١. إذن الظهور فوق التطبيقات الأخرى',
+                    title: '١. إذن الإشعارات الأساسي (مطلوب دائماً)',
+                    subtitle: 'بدونه يمنع أندرويد جميع التنبيهات وشاشة القفل',
+                    granted: _notifAllowed,
+                    buttonText: 'سماح',
+                    onTap: _enableNotifications,
+                  ),
+                  const SizedBox(height: 8),
+                  _PermissionRow(
+                    title: '٢. إذن الظهور فوق التطبيقات الأخرى',
                     subtitle: 'ليظهر الذكر فوق المتصفح وواتساب ويوتيوب',
                     granted: _canDrawOverlay,
                     buttonText: 'تفعيل',
@@ -200,7 +227,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   ),
                   const SizedBox(height: 8),
                   _PermissionRow(
-                    title: '٢. إذن العرض على شاشة القفل (ملء الشاشة)',
+                    title: '٣. إذن العرض على شاشة القفل (ملء الشاشة)',
                     subtitle: 'ليوقظ الهاتف ويعرض الذكر حتى وهو مقفول',
                     granted: _canFullScreen,
                     buttonText: 'تفعيل',
@@ -209,7 +236,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   ),
                   const SizedBox(height: 8),
                   _PermissionRow(
-                    title: '٣. استثناء من توفير البطارية',
+                    title: '٤. استثناء من توفير البطارية',
                     subtitle: 'ضروري لسامسونج وشاومي لعدم إيقاف التذكير',
                     granted: _ignoringBattery,
                     buttonText: 'سماح',
@@ -218,7 +245,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   ),
                   const SizedBox(height: 8),
                   _PermissionRow(
-                    title: '٤. إذن المنبّه الدقيق (بالدقيقة)',
+                    title: '٥. إذن المنبّه الدقيق (بالدقيقة)',
                     subtitle: 'ليظهر الذكر في موعده تماماً دون تأخير',
                     granted: _canExactAlarm,
                     buttonText: 'تفعيل',

@@ -13,6 +13,7 @@ import '../../../models/surah_model.dart';
 import 'quran_search_screen.dart';
 import 'tafsir_explorer_screen.dart';
 import 'widgets/mushaf_frame.dart';
+import 'widgets/mushaf_printed_index_sheet.dart';
 import 'widgets/reciter_picker_sheet.dart';
 
 /// المصحف الشريف الموحّد بخط مجمع الملك فهد الرسمي QCF4 (طبعة 1441 هـ - خط عثمان طه)
@@ -46,6 +47,10 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   bool _showAudioBar = false;
   int? _highlightSurah;
   int? _highlightAyah;
+
+  // تتبع الصفحات الجاري تحميل خطوطها لمنع استدعاء setState متكرراً أثناء التمرير
+  final Set<int> _pendingFontPages = {};
+  double _lastVerticalExtent = 0;
 
   // خريطة سريعة لمعرفة الجزء لكل صفحة دون تحميل ملف إضافي
   late final Map<int, int> _pageJuzMap;
@@ -82,9 +87,13 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
     _persistCurrentPage(_currentPage);
   }
 
-  Future<void> _ensureFontsAndRebuild(int page) async {
-    await Qcf4Service.instance.ensurePageFonts(page);
-    if (mounted) setState(() {});
+  void _requestPageFontsOnce(int page) {
+    if (_pendingFontPages.contains(page)) return;
+    _pendingFontPages.add(page);
+    Qcf4Service.instance.ensurePageFonts(page).then((_) {
+      _pendingFontPages.remove(page);
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -118,9 +127,15 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   }
 
   void _onPageChanged(int page) {
-    setState(() => _currentPage = page);
+    if (_currentPage != page) {
+      setState(() => _currentPage = page);
+    }
     _persistCurrentPage(page);
-    _ensureFontsAndRebuild(page);
+    Qcf4Service.instance.preloadAdjacentFonts(page);
+    final qPage = _pages?[page];
+    if (qPage != null && !Qcf4Service.instance.arePageFontsLoaded(qPage)) {
+      _requestPageFontsOnce(page);
+    }
   }
 
   void _jumpToPage(int page) {
@@ -129,6 +144,8 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
     if (widget.settings.mushafScrollMode == MushafScrollMode.horizontal &&
         _pageController.hasClients) {
       _pageController.jumpToPage(target - 1);
+    } else if (_verticalController.hasClients && _lastVerticalExtent > 0) {
+      _verticalController.jumpTo((target - 1) * _lastVerticalExtent);
     }
   }
 
@@ -137,13 +154,15 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
         ? MushafScrollMode.vertical
         : MushafScrollMode.horizontal;
     widget.settings.setMushafScrollMode(next);
-    if (next == MushafScrollMode.horizontal) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_pageController.hasClients) {
-          _pageController.jumpToPage(_currentPage - 1);
-        }
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (next == MushafScrollMode.horizontal && _pageController.hasClients) {
+        _pageController.jumpToPage(_currentPage - 1);
+      } else if (next == MushafScrollMode.vertical &&
+          _verticalController.hasClients &&
+          _lastVerticalExtent > 0) {
+        _verticalController.jumpTo((_currentPage - 1) * _lastVerticalExtent);
+      }
+    });
   }
 
   void _openQuickAppearanceSheet() {
@@ -265,118 +284,12 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   }
 
   void _openJumpSheet() {
-    final pageCtrl = TextEditingController(text: _currentPage.toString());
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'الانتقال السريع داخل المصحف',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: pageCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: 'رقم الصفحة (1 - 604)',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton(
-                    onPressed: () {
-                      final p = int.tryParse(pageCtrl.text.trim());
-                      if (p != null && p >= 1 && p <= 604) {
-                        Navigator.pop(ctx);
-                        _jumpToPage(p);
-                      }
-                    },
-                    child: const Text('انتقال'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'انتقال حسب الجزء',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: List.generate(30, (idx) {
-                  final juz = idx + 1;
-                  return ActionChip(
-                    label: Text('ج ${AppConstants.toArabicDigits(juz)}'),
-                    onPressed: () {
-                      for (var p = 1; p <= 604; p++) {
-                        if (_pageJuzMap[p] == juz) {
-                          Navigator.pop(ctx);
-                          _jumpToPage(p);
-                          return;
-                        }
-                      }
-                    },
-                  );
-                }),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'انتقال حسب السورة',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 220,
-                child: ListView.builder(
-                  itemCount: widget.allSurahs.length,
-                  itemBuilder: (_, idx) {
-                    final s = widget.allSurahs[idx];
-                    return ListTile(
-                      dense: true,
-                      title: Text(
-                        '${AppConstants.toArabicDigits(s.number)}. سورة ${s.cleanName}',
-                        style: const TextStyle(
-                          fontFamily: 'AmiriQuran',
-                          fontSize: 17,
-                        ),
-                      ),
-                      trailing: Text(
-                        'ص ${AppConstants.toArabicDigits(s.startPage)}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _jumpToPage(s.startPage);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    MushafPrintedIndexSheet.show(
+      context,
+      settings: widget.settings,
+      allSurahs: widget.allSurahs,
+      currentPage: _currentPage,
+      onSelectPage: _jumpToPage,
     );
   }
 
@@ -526,27 +439,52 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                     ),
                   ),
 
-                // صفحة المصحف المطابقة للمطبوع 100%
+                // صفحة المصحف المطابقة للمطبوع 100% — تقليب خفيف وسلس جداً 60/120fps
                 Expanded(
                   child: isHorizontal
                       ? Directionality(
                           textDirection: TextDirection.rtl,
                           child: PageView.builder(
                             controller: _pageController,
+                            allowImplicitScrolling: true,
+                            physics: const _LightMushafPagePhysics(),
                             itemCount: 604,
                             onPageChanged: (index) => _onPageChanged(index + 1),
-                            itemBuilder: (_, idx) =>
-                                _buildQcf4Page(idx + 1, frame, paper),
+                            itemBuilder: (_, idx) => RepaintBoundary(
+                              child: _buildQcf4Page(idx + 1, frame, paper),
+                            ),
                           ),
                         )
-                      : ListView.builder(
-                          controller: _verticalController,
-                          itemCount: 604 - _currentPage + 1,
-                          itemBuilder: (_, offset) {
-                            final pageNumber = _currentPage + offset;
-                            return SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.88,
-                              child: _buildQcf4Page(pageNumber, frame, paper),
+                      : LayoutBuilder(
+                          builder: (ctx, box) {
+                            final pageExtent =
+                                (box.maxHeight * 0.98).clamp(420.0, 960.0);
+                            _lastVerticalExtent = pageExtent;
+                            return NotificationListener<ScrollNotification>(
+                              onNotification: (notif) {
+                                if (notif is ScrollEndNotification &&
+                                    _verticalController.hasClients) {
+                                  final idx = (_verticalController.offset /
+                                          pageExtent)
+                                      .round()
+                                      .clamp(0, 603);
+                                  _onPageChanged(idx + 1);
+                                }
+                                return false;
+                              },
+                              child: ListView.builder(
+                                controller: _verticalController,
+                                scrollCacheExtent:
+                                    ScrollCacheExtent.pixels(pageExtent * 2),
+                                physics: const BouncingScrollPhysics(
+                                  parent: AlwaysScrollableScrollPhysics(),
+                                ),
+                                itemCount: 604,
+                                itemExtent: pageExtent,
+                                itemBuilder: (_, idx) => RepaintBoundary(
+                                  child: _buildQcf4Page(idx + 1, frame, paper),
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -572,13 +510,12 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
     final qPage = _pages?[pageNumber];
     if (qPage == null) return const SizedBox.shrink();
 
-    final fontsReady = qPage.requiredFontKeys
-        .every((fk) => Qcf4Service.instance.isFontLoaded(fk));
+    final fontsReady = Qcf4Service.instance.arePageFontsLoaded(qPage);
 
     if (!fontsReady) {
-      // تحميل سريع أوفلاين من الحزمة (<20ms) ثم تحديث الصفحة فوراً
-      Qcf4Service.instance.ensurePageFonts(pageNumber).then((_) {
-        if (mounted) setState(() {});
+      // تحميل سريع أوفلاين من الحزمة لمرة واحدة فقط بدون إعادة بناء أثناء السحب
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _requestPageFontsOnce(pageNumber);
       });
       return Center(
         child: CircularProgressIndicator(
@@ -1541,4 +1478,27 @@ class _MushafAyahTafsirSheetState extends State<_MushafAyahTafsirSheet> {
       ),
     );
   }
+}
+
+/// فيزياء تقليب خفيفة وسريعة جداً تشبه تقليب صفحات المصحف الورقي الحقيقي
+class _LightMushafPagePhysics extends PageScrollPhysics {
+  const _LightMushafPagePhysics({super.parent});
+
+  @override
+  _LightMushafPagePhysics applyTo(ScrollPhysics? ancestor) {
+    return _LightMushafPagePhysics(parent: buildParent(ancestor));
+  }
+
+  @override
+  SpringDescription get spring => const SpringDescription(
+        mass: 0.55,
+        stiffness: 230.0,
+        damping: 26.0,
+      );
+
+  @override
+  double get minFlingVelocity => 170.0;
+
+  @override
+  double get dragStartDistanceMotionThreshold => 3.5;
 }

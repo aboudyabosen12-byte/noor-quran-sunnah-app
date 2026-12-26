@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/services/islamic_api_service.dart';
+import '../../core/services/qcf4_service.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/theme/mushaf_style.dart';
 import '../../core/utils/arabic_text_utils.dart';
@@ -29,6 +30,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
   final TextEditingController _searchCtrl = TextEditingController();
   List<SurahModel> _surahs = [];
   bool _loading = true;
+  bool _qbReady = false;
   String? _error;
   String _query = '';
 
@@ -36,6 +38,12 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
+    _qbReady = Qcf4Service.instance.isFontLoaded('QB');
+    if (!_qbReady) {
+      Qcf4Service.instance.ensureFontLoaded('QB').then((_) {
+        if (mounted) setState(() => _qbReady = true);
+      });
+    }
     _loadQuran();
   }
 
@@ -377,15 +385,24 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                         ),
                         child: Row(
                           children: [
-                            SizedBox(
+                            Container(
                               width: 32,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: frame.primary.withValues(alpha: 0.22),
+                                    width: 0.7,
+                                  ),
+                                ),
+                              ),
                               child: Text(
                                 AppConstants.toArabicDigits(surah.number),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontFamily: 'Cairo',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'Amiri',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
                                   color: paper.isDark
                                       ? frame.secondary
                                       : frame.dark,
@@ -394,37 +411,85 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                             ),
                             Expanded(
                               flex: 4,
-                              child: Text(
-                                surah.arabicName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'UthmanicHafs',
-                                  fontSize: 18,
-                                  color: paper.textColor,
-                                  height: 1.35,
+                              child: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: frame.primary.withValues(alpha: 0.22),
+                                      width: 0.7,
+                                    ),
+                                  ),
                                 ),
+                                child: _qbReady
+                                    ? FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerRight,
+                                        child: Text(
+                                          String.fromCharCode(
+                                            0xF100 + (surah.number - 1),
+                                          ),
+                                          style: TextStyle(
+                                            fontFamily: 'QCF4_QBSML',
+                                            fontSize: 22,
+                                            color: paper.textColor,
+                                            height: 1.0,
+                                          ),
+                                        ),
+                                      )
+                                    : Text(
+                                        surah.arabicName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'AmiriQuran',
+                                          fontSize: 17,
+                                          color: paper.textColor,
+                                          height: 1.25,
+                                        ),
+                                      ),
                               ),
                             ),
-                            SizedBox(
+                            Container(
                               width: 48,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: frame.primary.withValues(alpha: 0.22),
+                                    width: 0.7,
+                                  ),
+                                ),
+                              ),
                               child: Text(
                                 surah.revelationLabel,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontFamily: 'Amiri',
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: paper.mutedText,
                                 ),
                               ),
                             ),
-                            SizedBox(
+                            Container(
                               width: 44,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: frame.primary.withValues(alpha: 0.22),
+                                    width: 0.7,
+                                  ),
+                                ),
+                              ),
                               child: Text(
                                 AppConstants.toArabicDigits(surah.ayahCount),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontFamily: 'Amiri',
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: paper.textColor,
                                 ),
@@ -436,8 +501,9 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                                 AppConstants.toArabicDigits(surah.startPage),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'Amiri',
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
                                   color: paper.isDark
                                       ? frame.secondary
                                       : frame.dark,
@@ -580,34 +646,70 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                           children: [
                             Expanded(
                               flex: 3,
-                              child: Text(
-                                ArabicTextUtils.juzTitle(juz),
-                                style: TextStyle(
-                                  fontFamily: 'Amiri',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: paper.textColor,
+                              child: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(left: 6),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: frame.primary.withValues(alpha: 0.22),
+                                      width: 0.7,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  ArabicTextUtils.juzTitle(juz),
+                                  style: TextStyle(
+                                    fontFamily: 'Amiri',
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: paper.textColor,
+                                  ),
                                 ),
                               ),
                             ),
                             Expanded(
                               flex: 3,
-                              child: Text(
-                                startSurah?.cleanName ?? '',
-                                style: TextStyle(
-                                  fontFamily: 'UthmanicHafs',
-                                  fontSize: 17,
-                                  color: paper.textColor,
+                              child: Container(
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: frame.primary.withValues(alpha: 0.22),
+                                      width: 0.7,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  startSurah?.cleanName ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'AmiriQuran',
+                                    fontSize: 15.5,
+                                    color: paper.textColor,
+                                  ),
                                 ),
                               ),
                             ),
-                            SizedBox(
+                            Container(
                               width: 44,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: frame.primary.withValues(alpha: 0.22),
+                                    width: 0.7,
+                                  ),
+                                ),
+                              ),
                               child: Text(
                                 AppConstants.toArabicDigits(startAyah),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontFamily: 'Amiri',
+                                  fontSize: 13,
                                   color: paper.mutedText,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -619,8 +721,9 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
                                 AppConstants.toArabicDigits(startPage),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'Amiri',
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
                                   color: paper.isDark
                                       ? frame.secondary
                                       : frame.dark,

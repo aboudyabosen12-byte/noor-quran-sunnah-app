@@ -45,10 +45,10 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v6.0.0 version match', () {
+  test('Developer info and v6.1.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '6.0.0');
+    expect(AppConstants.appVersion, '6.1.0');
   });
 
   test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
@@ -208,6 +208,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final controller = SettingsController();
     await controller.load();
+    await tester.runAsync(() => Qcf4Service.instance.ensureFontLoaded('QB'));
 
     await tester.pumpWidget(NoorIslamicApp(settings: controller));
     await tester.pump(const Duration(milliseconds: 250));

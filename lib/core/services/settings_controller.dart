@@ -619,6 +619,8 @@ class SettingsController extends ChangeNotifier {
     await _syncNotifications();
   }
 
+  Future<void> syncNotifications() => _syncNotifications();
+
   Future<void> _syncNotifications() async {
     await NotificationService.instance.rescheduleDhikrAlerts(
       enabled: notificationsEnabled,

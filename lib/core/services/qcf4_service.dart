@@ -140,6 +140,9 @@ class Qcf4Service {
 
   bool isFontLoaded(String fontKey) => _loadedFonts.contains(fontKey);
 
+  bool arePageFontsLoaded(Qcf4Page page) =>
+      page.requiredFontKeys.every(_loadedFonts.contains);
+
   Future<void> ensureFontLoaded(String fontKey) {
     if (_loadedFonts.contains(fontKey)) return Future.value();
     return _loadingFutures.putIfAbsent(fontKey, () async {
@@ -160,8 +163,15 @@ class Qcf4Service {
     final page = pages[pageNumber.clamp(1, 604)];
     if (page == null) return;
     await Future.wait(page.requiredFontKeys.map(ensureFontLoaded));
-    // تحميل مسبق للصفحتين المجاورتين لسلاسة التقليب
-    for (final adj in [pageNumber - 1, pageNumber + 1]) {
+    // تحميل مسبق لصفحتين قبل وبعد الصفحة الحالية لتقليب فوري وخفيف للغاية
+    preloadAdjacentFonts(pageNumber);
+  }
+
+  void preloadAdjacentFonts(int pageNumber) {
+    final pages = _pages;
+    if (pages == null) return;
+    for (final delta in const [-1, 1, -2, 2]) {
+      final adj = pageNumber + delta;
       if (adj >= 1 && adj <= 604) {
         final p = pages[adj];
         if (p != null) {
