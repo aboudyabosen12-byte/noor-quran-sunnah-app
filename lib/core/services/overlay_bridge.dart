@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// جسر الاتصال مع خدمة الذكر العائم فوق التطبيقات وشاشة القفل (Android Native)
+/// جسر الاتصال مع خدمة الذكر العائم فوق التطبيقات وشاشة القفل والنغمات المخصصة (Android Native)
 class OverlayBridge {
   OverlayBridge._();
   static const MethodChannel _channel =
@@ -129,6 +129,14 @@ class OverlayBridge {
     } catch (_) {}
   }
 
+  static Future<void> previewDhikrTone(String toneId) async {
+    if (!_supported) return;
+    try {
+      await _channel
+          .invokeMethod<void>('previewDhikrTone', {'toneId': toneId});
+    } catch (_) {}
+  }
+
   static Future<bool> showOverlayNow(String text) async {
     if (!_supported) return false;
     try {
@@ -179,6 +187,12 @@ class OverlayBridge {
     required bool sound,
     required bool vibrate,
     required bool lockScreenEnabled,
+    required bool alsoShowNotification,
+    required String toneId,
+    required String overlayStyle,
+    required String overlayPosition,
+    required int overlayDurationSec,
+    required String overlayFontSize,
     required List<String> dhikrs,
   }) async {
     if (!_supported) return;
@@ -192,6 +206,12 @@ class OverlayBridge {
         'sound': sound,
         'vibrate': vibrate,
         'lockScreenEnabled': lockScreenEnabled,
+        'alsoShowNotification': alsoShowNotification,
+        'toneId': toneId,
+        'overlayStyle': overlayStyle,
+        'overlayPosition': overlayPosition,
+        'overlayDurationSec': overlayDurationSec,
+        'overlayFontSize': overlayFontSize,
         'dhikrs': dhikrs,
       });
     } catch (_) {}

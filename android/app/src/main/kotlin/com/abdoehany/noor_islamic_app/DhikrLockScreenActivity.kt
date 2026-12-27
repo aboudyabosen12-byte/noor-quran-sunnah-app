@@ -54,7 +54,8 @@ class DhikrLockScreenActivity : Activity() {
             DhikrAlertNotifier.playSoftFeedback(
                 this,
                 sound = prefs.getBoolean(DhikrAlertNotifier.KEY_SOUND, true),
-                vibrate = prefs.getBoolean(DhikrAlertNotifier.KEY_VIBRATE, true)
+                vibrate = prefs.getBoolean(DhikrAlertNotifier.KEY_VIBRATE, true),
+                toneId = prefs.getString(DhikrAlertNotifier.KEY_TONE_ID, "breeze") ?: "breeze"
             )
         }
 

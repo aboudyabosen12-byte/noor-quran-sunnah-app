@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:noor_islamic_app/core/constants/app_constants.dart';
+import 'package:noor_islamic_app/core/services/azan_catalog.dart';
 import 'package:noor_islamic_app/core/services/hijri_date_service.dart';
 import 'package:noor_islamic_app/core/services/islamic_api_service.dart';
 import 'package:noor_islamic_app/core/services/notification_service.dart';
 import 'package:noor_islamic_app/core/services/prayer_times_service.dart';
 import 'package:noor_islamic_app/core/services/qcf4_service.dart';
+import 'package:noor_islamic_app/core/services/radio_service.dart';
 import 'package:noor_islamic_app/core/services/settings_controller.dart';
 import 'package:noor_islamic_app/core/theme/mushaf_style.dart';
 import 'package:noor_islamic_app/core/utils/arabic_text_utils.dart';
@@ -45,10 +47,10 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v6.1.0 version match', () {
+  test('Developer info and v7.0.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '6.1.0');
+    expect(AppConstants.appVersion, '7.0.0');
   });
 
   test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
@@ -204,7 +206,56 @@ void main() {
     expect(NotificationService.isWithinQuietHours(12, 9, 12), isFalse);
   });
 
-  testWidgets('App launches in RTL Arabic with all 5 navigation tabs', (tester) async {
+  test('AzanCatalog, RadioService, and v7.0 settings work accurately', () async {
+    expect(AzanCatalog.bundledVoices.length, 7);
+    expect(AzanCatalog.fajrVoices.length, 3);
+    expect(AzanCatalog.downloadableVoices.length, greaterThanOrEqualTo(8));
+    expect(AzanCatalog.dhikrTones.length, 6);
+    expect(AzanCatalog.overlayStyles.length, 4);
+    expect(RadioService.curatedStations.length, greaterThanOrEqualTo(15));
+    expect(
+      RadioService.curatedStations.first.url,
+      startsWith('https://'),
+    );
+
+    SharedPreferences.setMockInitialValues({});
+    final controller = SettingsController();
+    await controller.load();
+    await controller.updateAzanSettings(
+      muezzinId: 'makkah',
+      fajrVoiceId: 'fajr_cairo',
+      preMinutes: 15,
+      prayerKeyMode: 'asr',
+      prayerModeValue: 'short',
+    );
+    expect(controller.defaultMuezzinId, 'makkah');
+    expect(controller.fajrMuezzinId, 'fajr_cairo');
+    expect(controller.preAzanMinutes, 15);
+    expect(controller.modeForPrayer('asr'), 'short');
+
+    await controller.updateNotificationSettings(
+      toneId: 'fajr',
+      overlayStyle: 'obsidian',
+      overlayPosition: 'bottom',
+      overlayDurationSec: 20,
+      overlayFontSize: 'large',
+      alsoShowNotification: true,
+    );
+    expect(controller.dhikrToneId, 'fajr');
+    expect(controller.dhikrOverlayStyle, 'obsidian');
+    expect(controller.dhikrOverlayPosition, 'bottom');
+    expect(controller.dhikrOverlayDurationSec, 20);
+    expect(controller.dhikrOverlayFontSize, 'large');
+    expect(controller.dhikrAlsoShowNotification, isTrue);
+
+    for (final k in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+      await controller.togglePrayedToday(k);
+    }
+    expect(controller.prayedToday.length, 5);
+    expect(controller.salahStreak, 1);
+  });
+
+  testWidgets('App launches in RTL Arabic with all 5 v7.0 navigation tabs', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final controller = SettingsController();
     await controller.load();
@@ -213,17 +264,17 @@ void main() {
     await tester.pumpWidget(NoorIslamicApp(settings: controller));
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.text('نور القرآن والسنة'), findsOneWidget);
+    expect(find.text('نور القرآن والمؤذن'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
+    expect(find.text('المؤذن'), findsOneWidget);
+    expect(find.text('الراديو'), findsOneWidget);
     expect(find.text('المصحف'), findsOneWidget);
-    expect(find.text('الأحاديث'), findsOneWidget);
     expect(find.text('الأذكار'), findsOneWidget);
-    expect(find.text('المسبحة'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
 
-    await tester.tap(find.text('المسبحة'));
+    await tester.tap(find.text('المؤذن'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('المسبحة الذكية الشاملة'), findsOneWidget);
+    expect(find.text('المؤذن ومواقيت الصلاة'), findsOneWidget);
 
     NotificationService.instance.cancelInAppTimer();
   });

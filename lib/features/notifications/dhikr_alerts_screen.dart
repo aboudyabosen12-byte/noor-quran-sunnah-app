@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/azan_catalog.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/overlay_bridge.dart';
 import '../../core/services/settings_controller.dart';
@@ -400,6 +401,203 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
           ),
           const SizedBox(height: 18),
 
+          // تصميم البطاقة العائمة الاحترافية الجديدة + معاينة حية
+          Text(
+            'تصميم البطاقة العائمة (معاينة حية)',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          _LiveOverlayPreview(
+            styleId: s.dhikrOverlayStyle,
+            fontSizeId: s.dhikrOverlayFontSize,
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'شكل البطاقة وألوانها',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: AzanCatalog.overlayStyles.map((st) {
+                      final sel = s.dhikrOverlayStyle == st.id;
+                      return ChoiceChip(
+                        avatar: CircleAvatar(
+                          backgroundColor: Color(st.primaryHex),
+                          radius: 9,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Color(st.borderHex),
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        label: Text(st.name, style: const TextStyle(fontSize: 12)),
+                        selected: sel,
+                        onSelected: (_) async {
+                          await s.updateNotificationSettings(overlayStyle: st.id);
+                          if (mounted) setState(() {});
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'مكان ظهور البطاقة على الشاشة',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'top', label: Text('الأعلى')),
+                      ButtonSegment(value: 'center', label: Text('المنتصف')),
+                      ButtonSegment(value: 'bottom', label: Text('الأسفل')),
+                    ],
+                    selected: {s.dhikrOverlayPosition},
+                    onSelectionChanged: (set) async {
+                      await s.updateNotificationSettings(
+                        overlayPosition: set.first,
+                      );
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'حجم خط الذكر',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 6),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'small', label: Text('صغير')),
+                      ButtonSegment(value: 'medium', label: Text('متوسط')),
+                      ButtonSegment(value: 'large', label: Text('كبير')),
+                    ],
+                    selected: {s.dhikrOverlayFontSize},
+                    onSelectionChanged: (set) async {
+                      await s.updateNotificationSettings(
+                        overlayFontSize: set.first,
+                      );
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'مدة بقاء البطاقة: ${AppConstants.toArabicDigits(s.dhikrOverlayDurationSec)} ثانية',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: [8, 12, 14, 20, 25].map((sec) {
+                      return ChoiceChip(
+                        label: Text('${AppConstants.toArabicDigits(sec)} ث'),
+                        selected: s.dhikrOverlayDurationSec == sec,
+                        onSelected: (_) async {
+                          await s.updateNotificationSettings(
+                            overlayDurationSec: sec,
+                          );
+                          if (mounted) setState(() {});
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const Divider(height: 20),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'إظهار الذكر في شريط الإشعارات أيضاً',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                    ),
+                    subtitle: const Text(
+                      'يظهر في البطاقة العائمة + شريط الإشعارات بأزرار (سبّح، نسخ)',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
+                    value: s.dhikrAlsoShowNotification,
+                    onChanged: (v) async {
+                      await s.updateNotificationSettings(
+                        alsoShowNotification: v,
+                      );
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // اختيار نغمة إشعار مخصصة للأذكار مع زر معاينة فورية
+          Text(
+            'نغمة إشعار الأذكار المخصصة',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Column(
+              children: AzanCatalog.dhikrTones.map((tone) {
+                final sel = s.dhikrToneId == tone.id;
+                return Column(
+                  children: [
+                    ListTile(
+                      onTap: () async {
+                        await s.updateNotificationSettings(
+                          toneId: tone.id,
+                          sound: tone.id != 'none',
+                        );
+                        if (tone.id != 'none') {
+                          await OverlayBridge.previewDhikrTone(tone.id);
+                        }
+                        if (mounted) setState(() {});
+                      },
+                      leading: Icon(
+                        sel
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_rounded,
+                        color: sel ? cs.primary : cs.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        tone.name,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                      ),
+                      subtitle: Text(
+                        tone.subtitle,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      trailing: tone.id == 'none'
+                          ? null
+                          : IconButton(
+                              tooltip: 'استماع للنغمة',
+                              icon: Icon(Icons.play_circle_fill_rounded, color: cs.primary),
+                              onPressed: () =>
+                                  OverlayBridge.previewDhikrTone(tone.id),
+                            ),
+                    ),
+                    if (tone.id != AzanCatalog.dhikrTones.last.id)
+                      const Divider(height: 1),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 18),
+
           Text(
             'المدة بين كل ذكر والآخر',
             style: Theme.of(context)
@@ -682,6 +880,206 @@ class _PermissionRow extends StatelessWidget {
               onPressed: onTap,
               child: Text(buttonText, style: const TextStyle(fontSize: 12)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveOverlayPreview extends StatelessWidget {
+  final String styleId;
+  final String fontSizeId;
+
+  const _LiveOverlayPreview({
+    required this.styleId,
+    required this.fontSizeId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AzanCatalog.overlayStyles.firstWhere(
+      (s) => s.id == styleId,
+      orElse: () => AzanCatalog.overlayStyles.first,
+    );
+    final isLight = style.id == 'ivory';
+    final border = Color(style.borderHex);
+    final titleColor = isLight ? const Color(0xFF0A4F3C) : const Color(0xFFF2D782);
+    final textColor = Color(style.textHex);
+    final pillBg = isLight
+        ? const Color(0x180D614A)
+        : Colors.white.withValues(alpha: 0.16);
+    final btnBg = border;
+    final btnText = isLight ? Colors.white : const Color(0xFF0A241C);
+    final fontSize = fontSizeId == 'small'
+        ? 15.5
+        : fontSizeId == 'large'
+            ? 20.5
+            : 18.0;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(style.primaryHex), Color(style.secondaryHex)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: border, width: 1.8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: border.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: pillBg,
+                        border: Border.all(color: border),
+                      ),
+                      child: Text('۞',
+                          style: TextStyle(color: titleColor, fontSize: 13)),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ذكّر قلبك بالله',
+                            style: TextStyle(
+                              color: titleColor,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          Text(
+                            'نور القرآن والمؤذن • اسحب للإخفاء',
+                            style: TextStyle(
+                              color: textColor.withValues(alpha: 0.68),
+                              fontSize: 9.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: pillBg,
+                      ),
+                      child: Text('✕',
+                          style: TextStyle(color: textColor, fontSize: 13)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontWeight: FontWeight.w700,
+                    fontSize: fontSize,
+                    color: textColor,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: btnBg,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Text(
+                        'سبّح • ١٢',
+                        style: TextStyle(
+                          color: btnText,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Text(
+                        'ذكر آخر',
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Text(
+                        'نسخ',
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          // شريط التقدم الذهبي
+          Container(
+            height: 4,
+            width: double.infinity,
+            color: textColor.withValues(alpha: 0.14),
+            alignment: AlignmentDirectional.centerStart,
+            child: FractionallySizedBox(
+              widthFactor: 0.68,
+              child: Container(color: border),
+            ),
+          ),
         ],
       ),
     );

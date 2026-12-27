@@ -65,31 +65,31 @@ jobs:
         run: |
           ls -lh build/app/outputs/flutter-apk/app-release.apk
           ls -lh build/app/outputs/bundle/release/app-release.aab
-          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v6.1.0.apk
-          cp build/app/outputs/bundle/release/app-release.aab noor-quran-sunnah-v6.1.0.aab
+          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-muezzin-v7.0.0.apk
+          cp build/app/outputs/bundle/release/app-release.aab noor-quran-muezzin-v7.0.0.aab
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v6.1.0-apk
-          path: noor-quran-sunnah-v6.1.0.apk
+          name: noor-quran-muezzin-v7.0.0-apk
+          path: noor-quran-muezzin-v7.0.0.apk
           retention-days: 90
 
       - name: Upload AAB Artifact (Play Store)
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v6.1.0-aab
-          path: noor-quran-sunnah-v6.1.0.aab
+          name: noor-quran-muezzin-v7.0.0-aab
+          path: noor-quran-muezzin-v7.0.0.aab
           retention-days: 90
 
       - name: Publish Direct Download Release (APK + AAB)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete v6.1.0 --yes 2>/dev/null || true
-          git tag -f v6.1.0
-          git push -f origin v6.1.0
-          gh release create v6.1.0 noor-quran-sunnah-v6.1.0.apk noor-quran-sunnah-v6.1.0.aab \
-            --title "نور القرآن والسنة v6.1.0 - فهرس المصحف الحقيقي المطبوع + تقليب أخف + إصلاح جذري للإشعارات" \
-            --notes "الإصدار 6.1.0 (حالة التوقيع: ${SIGNING_MODE}): (1) إعادة تصميم فهرس المصحف بالكامل داخل القارئ وفي الشاشة الرئيسية ليطابق فهرس مصحف المدينة المطبوع الحقيقي بحدود جدولية عمودية وخطوط مجمع الملك فهد الرسمية QCF4_QBSML لأسماء السور (السور ١١٤ + الأجزاء ٣٠ + الأحزاب ٦٠ + انتقال مباشر للصفحة)، (2) جعل تقليب المصحف أخف وأسرع بكثير (RepaintBoundary للبرواز والصفحات + فيزياء تقليب خفيفة + تحميل مسبق لصفحتين قبل وبعد + إصلاح التمرير الطولي الكامل لجميع الـ ٦٠٤ صفحات)، (3) صيانة جذرية للإشعارات: طلب إذن POST_NOTIFICATIONS تلقائياً عند التشغيل، لوحة جاهزية من 5 خطوات تبدأ بالإذن الأساسي، منع التكرار، ترقية قناة الخدمة الصامتة إلى IMPORTANCE_LOW لهواتف سامسونج، وارتداد آمن لإشعار عام عالي الأولوية، (4) نسختان: APK للتثبيت المباشر و AAB لمتجر Google Play. تطوير عبده هانى (01003454792)." \
+          gh release delete v7.0.0 --yes 2>/dev/null || true
+          git tag -f v7.0.0
+          git push -f origin v7.0.0
+          gh release create v7.0.0 noor-quran-muezzin-v7.0.0.apk noor-quran-muezzin-v7.0.0.aab \
+            --title "نور القرآن والمؤذن v7.0.0 - مؤذن كامل + إذاعات مباشرة + أذكار عائمة بنغمات مخصصة" \
+            --notes "الإصدار 7.0.0 (حالة التوقيع: ${SIGNING_MODE}): (1) محرك مؤذن تلقائي كامل في الخلفية عبر AlarmManager.setAlarmClock مع شاشة أذان ملكية فوق شاشة القفل ودعاء بعد الأذان وتدرج صوت الفجر وتذكير ما قبل الصلاة ووضع لكل صلاة، (2) ١٠ أصوات مؤذنين حقيقية مدمجة أوفلاين (عبد الباسط، المنشاوي، الحرم المكي، الحرم النبوي، العفاسي، القطامي، الأقصى + ٣ أصوات فجر) مع مكتبة تحميل أصوات إضافية، (3) إعادة تصميم بطاقة الأذكار العائمة بالكامل (٤ ثيمات فاخرة، ٣ مواقع، حجم خط ومدة عرض، شريط تقدم ذهبي، أزرار سبّح/ذكر آخر/نسخ/إغلاق) مع الظهور في شريط الإشعارات أيضاً و٤ نغمات مخصصة مدمجة، (4) إذاعة القرآن الكريم من القاهرة 98.2 FM + أكثر من ١٧٠ إذاعة إسلامية مباشرة تعمل على شبكة الجوال مع موفر الباقة ومؤقت النوم وإعادة الاتصال وإيقاف تلقائي عند الأذان، (5) تقويم هجري وميلادي شهري تفاعلي + تتبع الصلوات اليومية وسلسلة الالتزام وبوصلة القبلة. تطوير عبده هانى (01003454792)." \
             --latest

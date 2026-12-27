@@ -6,8 +6,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/mushaf_style.dart';
 import '../../core/widgets/developer_card.dart';
 import '../notifications/dhikr_alerts_screen.dart';
+import '../prayer/azan_settings_screen.dart';
+import '../prayer/islamic_calendar_screen.dart';
 import '../quran/widgets/mushaf_frame.dart';
 import '../quran/widgets/reciter_picker_sheet.dart';
+import '../radio/radio_screen.dart';
 import 'privacy_policy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -40,7 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الإعدادات وتخصيص المصحف'),
+        title: const Text('الإعدادات الشاملة'),
       ),
       body: ListenableBuilder(
         listenable: s,
@@ -48,8 +51,109 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
             children: [
-              // بطاقة المطور
+              // بطاقة المطور: عبده هانى - 01003454792
               DeveloperCard(palette: s.palette),
+              const SizedBox(height: 18),
+
+              // لوحة الإعدادات الرئيسية للمؤذن والأذكار العائمة والراديو
+              _Header('إعدادات المؤذن والأذكار العائمة والراديو'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: cs.primary.withValues(alpha: 0.14),
+                        foregroundColor: cs.primary,
+                        child: const Icon(Icons.mosque_rounded),
+                      ),
+                      title: const Text(
+                        'إعدادات المؤذن وتحميل أصوات المؤذنين',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        s.azanEnabled
+                            ? 'مفعّل • اختيار المؤذن، وضع كل صلاة، تنبيه قبل الأذان'
+                            : 'متوقف حالياً',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => AzanSettingsScreen(settings: s),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: cs.secondary.withValues(alpha: 0.18),
+                        foregroundColor: cs.primary,
+                        child: const Icon(Icons.auto_awesome_rounded),
+                      ),
+                      title: const Text(
+                        'إعدادات الأذكار العائمة والنغمات المخصصة',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        s.notificationsEnabled
+                            ? 'مفعّلة كل ${AppConstants.toArabicDigits(s.notificationIntervalMinutes)} دقيقة • 4 تصميمات + نغمات'
+                            : 'متوقفة حالياً',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => DhikrAlertsScreen(settings: s),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: cs.primary.withValues(alpha: 0.14),
+                        foregroundColor: cs.primary,
+                        child: const Icon(Icons.radio_rounded),
+                      ),
+                      title: const Text(
+                        'الإذاعات الإسلامية المباشرة (شبكة الجوال)',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: const Text(
+                        'إذاعة القاهرة 98.2 FM + أكثر من ١٧٠ إذاعة + موفر الباقة',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => RadioScreen(settings: s),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: cs.secondary.withValues(alpha: 0.18),
+                        foregroundColor: cs.primary,
+                        child: const Icon(Icons.calendar_month_rounded),
+                      ),
+                      title: const Text(
+                        'التقويم الهجري والميلادي والمناسبات',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: const Text(
+                        'الأيام البيض • صيام السنة • تعديل الرؤية ±٢ يوم',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => IslamicCalendarScreen(settings: s),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 20),
 
               // تخصيص المصحف المطبوع مع معاينة حية
