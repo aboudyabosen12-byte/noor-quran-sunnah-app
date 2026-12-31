@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -18,6 +19,7 @@ import 'widgets/reciter_picker_sheet.dart';
 
 /// المصحف الشريف الموحّد بخط مجمع الملك فهد الرسمي QCF4 (طبعة 1441 هـ - خط عثمان طه)
 /// 604 صفحات × 15 سطراً مطابقة للمصحف المطبوع بنسبة 100% — أوفلاين بالكامل
+/// عند تكبير الخط فوق ٢٢ يتحول تلقائياً للعرض الطولي بخط QCF4 كبير وواضح بدون تصغير
 class MushafPageReaderScreen extends StatefulWidget {
   final SettingsController settings;
   final List<SurahModel> allSurahs;
@@ -42,6 +44,9 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   Map<int, Qcf4Page>? _pages;
   late PageController _pageController;
   late ScrollController _verticalController;
+  late ScrollController _enlargedController;
+  final Key _enlargedCenterKey = const ValueKey('enlarged_mushaf_center');
+  late int _enlargedAnchorPage;
   late int _currentPage;
   bool _showChrome = true;
   bool _showAudioBar = false;
@@ -51,6 +56,7 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   // تتبع الصفحات الجاري تحميل خطوطها لمنع استدعاء setState متكرراً أثناء التمرير
   final Set<int> _pendingFontPages = {};
   double _lastVerticalExtent = 0;
+  bool _wasEnlarged = false;
 
   // خريطة سريعة لمعرفة الجزء لكل صفحة دون تحميل ملف إضافي
   late final Map<int, int> _pageJuzMap;
@@ -71,10 +77,13 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
     });
 
     _currentPage = widget.initialPage.clamp(1, 604);
+    _enlargedAnchorPage = _currentPage;
+    _wasEnlarged = widget.settings.quranFontSize > 22.0;
     _highlightSurah = widget.highlightSurahNumber;
     _highlightAyah = widget.highlightAyahNumber;
     _pageController = PageController(initialPage: _currentPage - 1);
     _verticalController = ScrollController();
+    _enlargedController = ScrollController();
 
     _initQcf4();
   }
@@ -100,6 +109,7 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   void dispose() {
     _pageController.dispose();
     _verticalController.dispose();
+    _enlargedController.dispose();
     super.dispose();
   }
 
@@ -128,7 +138,14 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
 
   void _onPageChanged(int page) {
     if (_currentPage != page) {
-      setState(() => _currentPage = page);
+      setState(() {
+        _currentPage = page;
+        if (widget.settings.quranFontSize <= 22.0) {
+          _enlargedAnchorPage = page;
+        }
+      });
+    } else if (widget.settings.quranFontSize <= 22.0) {
+      _enlargedAnchorPage = page;
     }
     _persistCurrentPage(page);
     Qcf4Service.instance.preloadAdjacentFonts(page);
@@ -140,8 +157,16 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
 
   void _jumpToPage(int page) {
     final target = page.clamp(1, 604);
+    final isEnlarged = widget.settings.quranFontSize > 22.0;
     _onPageChanged(target);
-    if (widget.settings.mushafScrollMode == MushafScrollMode.horizontal &&
+    if (isEnlarged) {
+      setState(() => _enlargedAnchorPage = target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_enlargedController.hasClients) {
+          _enlargedController.jumpTo(0);
+        }
+      });
+    } else if (widget.settings.mushafScrollMode == MushafScrollMode.horizontal &&
         _pageController.hasClients) {
       _pageController.jumpToPage(target - 1);
     } else if (_verticalController.hasClients && _lastVerticalExtent > 0) {
@@ -150,6 +175,16 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
   }
 
   void _toggleScrollMode() {
+    if (widget.settings.quranFontSize > 22.0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'مع تكبير الخط فوق ٢٢ يكون العرض الطولي مفعّلاً تلقائياً لوضوح القراءة. صغّر الخط للتحويل للعرضي.',
+          ),
+        ),
+      );
+      return;
+    }
     final next = widget.settings.mushafScrollMode == MushafScrollMode.horizontal
         ? MushafScrollMode.vertical
         : MushafScrollMode.horizontal;
@@ -350,7 +385,29 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
         final s = widget.settings;
         final paper = s.activeMushafPaper;
         final frame = s.activeMushafFrame;
-        final isHorizontal = s.mushafScrollMode == MushafScrollMode.horizontal;
+        final isEnlarged = s.quranFontSize > 22.0;
+        final isHorizontal =
+            s.mushafScrollMode == MushafScrollMode.horizontal && !isEnlarged;
+
+        if (_wasEnlarged != isEnlarged) {
+          _wasEnlarged = isEnlarged;
+          if (isEnlarged) {
+            _enlargedAnchorPage = _currentPage;
+          } else {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              if (isHorizontal && _pageController.hasClients) {
+                _pageController.jumpToPage(_currentPage - 1);
+              } else if (!isHorizontal &&
+                  _verticalController.hasClients &&
+                  _lastVerticalExtent > 0) {
+                _verticalController.jumpTo(
+                  (_currentPage - 1) * _lastVerticalExtent,
+                );
+              }
+            });
+          }
+        }
 
         return Scaffold(
           backgroundColor: paper.background,
@@ -389,6 +446,30 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                           ),
                           onPressed: _openJumpSheet,
                         ),
+                        if (isEnlarged)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: frame.primary.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: frame.goldTrim.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Text(
+                              'خط مكبّر ${AppConstants.toArabicDigits(s.quranFontSize.round())}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: paper.isDark
+                                    ? frame.secondary
+                                    : frame.dark,
+                              ),
+                            ),
+                          ),
                         const Spacer(),
                         IconButton(
                           tooltip: 'البحث في القرآن',
@@ -405,19 +486,23 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                           },
                         ),
                         IconButton(
-                          tooltip: isHorizontal
-                              ? 'تحويل للعرض الطولي'
-                              : 'تحويل للتقليب العرضي',
+                          tooltip: isEnlarged
+                              ? 'عرض طولي تلقائي مع الخط الكبير'
+                              : isHorizontal
+                                  ? 'تحويل للعرض الطولي'
+                                  : 'تحويل للتقليب العرضي',
                           icon: Icon(
                             isHorizontal
                                 ? Icons.swap_vert_rounded
                                 : Icons.swap_horiz_rounded,
-                            color: paper.textColor,
+                            color: isEnlarged
+                                ? paper.mutedText.withValues(alpha: 0.5)
+                                : paper.textColor,
                           ),
                           onPressed: _toggleScrollMode,
                         ),
                         IconButton(
-                          tooltip: 'تغيير لون البرواز والأرضية',
+                          tooltip: 'تغيير حجم الخط والبرواز والأرضية',
                           icon: Icon(
                             Icons.palette_outlined,
                             color: paper.isDark ? frame.secondary : frame.dark,
@@ -440,54 +525,122 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                   ),
 
                 // صفحة المصحف المطابقة للمطبوع 100% — تقليب خفيف وسلس جداً 60/120fps
+                // وعند تكبير الخط (> 22) يتحول تلقائياً لعرض طولي مستمر بخط QCF4 كبير بدون تصغير
                 Expanded(
-                  child: isHorizontal
-                      ? Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: PageView.builder(
-                            controller: _pageController,
-                            allowImplicitScrolling: true,
-                            physics: const _LightMushafPagePhysics(),
-                            itemCount: 604,
-                            onPageChanged: (index) => _onPageChanged(index + 1),
-                            itemBuilder: (_, idx) => RepaintBoundary(
-                              child: _buildQcf4Page(idx + 1, frame, paper),
-                            ),
+                  child: isEnlarged
+                      ? CustomScrollView(
+                          key: ValueKey('enlarged_scroll_$_enlargedAnchorPage'),
+                          controller: _enlargedController,
+                          center: _enlargedCenterKey,
+                          scrollCacheExtent:
+                              const ScrollCacheExtent.pixels(1200),
+                          physics: const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
                           ),
-                        )
-                      : LayoutBuilder(
-                          builder: (ctx, box) {
-                            final pageExtent =
-                                (box.maxHeight * 0.98).clamp(420.0, 960.0);
-                            _lastVerticalExtent = pageExtent;
-                            return NotificationListener<ScrollNotification>(
-                              onNotification: (notif) {
-                                if (notif is ScrollEndNotification &&
-                                    _verticalController.hasClients) {
-                                  final idx = (_verticalController.offset /
-                                          pageExtent)
-                                      .round()
-                                      .clamp(0, 603);
-                                  _onPageChanged(idx + 1);
-                                }
-                                return false;
-                              },
-                              child: ListView.builder(
-                                controller: _verticalController,
-                                scrollCacheExtent:
-                                    ScrollCacheExtent.pixels(pageExtent * 2),
-                                physics: const BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
-                                itemCount: 604,
-                                itemExtent: pageExtent,
-                                itemBuilder: (_, idx) => RepaintBoundary(
-                                  child: _buildQcf4Page(idx + 1, frame, paper),
+                          slivers: [
+                            if (_enlargedAnchorPage > 1)
+                              SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (_, idx) {
+                                    final pageNum =
+                                        _enlargedAnchorPage - 1 - idx;
+                                    return RepaintBoundary(
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 12),
+                                        child: _buildEnlargedQcf4Page(
+                                          pageNum,
+                                          frame,
+                                          paper,
+                                          s.quranFontSize,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  childCount: _enlargedAnchorPage - 1,
                                 ),
                               ),
-                            );
-                          },
-                        ),
+                            SliverList(
+                              key: _enlargedCenterKey,
+                              delegate: SliverChildBuilderDelegate(
+                                (_, idx) {
+                                  final pageNum = _enlargedAnchorPage + idx;
+                                  return RepaintBoundary(
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: _buildEnlargedQcf4Page(
+                                        pageNum,
+                                        frame,
+                                        paper,
+                                        s.quranFontSize,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                childCount: 604 - _enlargedAnchorPage + 1,
+                              ),
+                            ),
+                          ],
+                        )
+                      : isHorizontal
+                          ? Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: PageView.builder(
+                                controller: _pageController,
+                                allowImplicitScrolling: true,
+                                physics: const _LightMushafPagePhysics(),
+                                itemCount: 604,
+                                onPageChanged: (index) =>
+                                    _onPageChanged(index + 1),
+                                itemBuilder: (_, idx) => RepaintBoundary(
+                                  child: _buildQcf4Page(
+                                    idx + 1,
+                                    frame,
+                                    paper,
+                                    s.quranFontSize,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : LayoutBuilder(
+                              builder: (ctx, box) {
+                                final pageExtent =
+                                    (box.maxHeight * 0.98).clamp(420.0, 960.0);
+                                _lastVerticalExtent = pageExtent;
+                                return NotificationListener<ScrollNotification>(
+                                  onNotification: (notif) {
+                                    if (notif is ScrollEndNotification &&
+                                        _verticalController.hasClients) {
+                                      final idx = (_verticalController.offset /
+                                              pageExtent)
+                                          .round()
+                                          .clamp(0, 603);
+                                      _onPageChanged(idx + 1);
+                                    }
+                                    return false;
+                                  },
+                                  child: ListView.builder(
+                                    controller: _verticalController,
+                                    scrollCacheExtent: ScrollCacheExtent.pixels(
+                                        pageExtent * 2),
+                                    physics: const BouncingScrollPhysics(
+                                      parent: AlwaysScrollableScrollPhysics(),
+                                    ),
+                                    itemCount: 604,
+                                    itemExtent: pageExtent,
+                                    itemBuilder: (_, idx) => RepaintBoundary(
+                                      child: _buildQcf4Page(
+                                        idx + 1,
+                                        frame,
+                                        paper,
+                                        s.quranFontSize,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                 ),
 
                 if (_showChrome && _showAudioBar)
@@ -501,11 +654,12 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
     );
   }
 
-  /// بناء صفحة مصحف المدينة الحقيقية 1441 هـ بخط QCF4 المطابق للصورتين المرجعيتين
+  /// بناء صفحة مصحف المدينة الحقيقية 1441 هـ بخط QCF4 المطابق للطبعة الرسمية (١٥ سطراً)
   Widget _buildQcf4Page(
     int pageNumber,
     MushafFrameStyle frame,
     MushafPaperStyle paper,
+    double quranFontSize,
   ) {
     final qPage = _pages?[pageNumber];
     if (qPage == null) return const SizedBox.shrink();
@@ -513,7 +667,6 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
     final fontsReady = Qcf4Service.instance.arePageFontsLoaded(qPage);
 
     if (!fontsReady) {
-      // تحميل سريع أوفلاين من الحزمة لمرة واحدة فقط بدون إعادة بناء أثناء السحب
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _requestPageFontsOnce(pageNumber);
       });
@@ -531,11 +684,6 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
         .map((s) => 'سورة ${s.nameArabic}')
         .join('    ');
     final isOpeningSpread = pageNumber == 1 || pageNumber == 2;
-    final useQcf4 = widget.settings.mushafFontFamily == 'UthmanicHafs' ||
-        widget.settings.mushafFontFamily == 'QCF4';
-    final fallbackFamily = widget.settings.mushafFontFamily == 'ScheherazadeNew'
-        ? 'ScheherazadeNew'
-        : 'AmiriQuran';
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -554,13 +702,15 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
             final slotHeight = isOpeningSpread
                 ? (constraints.maxHeight * 0.72) / lineCount.clamp(1, 15)
                 : constraints.maxHeight / 15.0;
-            // توحيد المقاس البصري لجميع الأسطر على الصفحة مع مراعاة عرض الشاشة
-            final widthBasedSize = (constraints.maxWidth / 15.8).clamp(15.5, 22.5);
-            final heightCap = isOpeningSpread ? slotHeight * 0.54 : slotHeight * 0.52;
-            final baseFontSize =
-                widthBasedSize < heightCap ? widthBasedSize : heightCap;
-            final basmalahSize = (baseFontSize * 0.80).clamp(14.0, 19.5);
-            final bannerHeight = (slotHeight * 0.86).clamp(28.0, 40.0);
+            // ربط حجم الخط مباشرة بإعدادات المستخدم (١٧..٢٢ داخل صفحة ١٥ سطراً)
+            final scale = (quranFontSize / 20.0).clamp(0.86, 1.14);
+            final widthBasedSize =
+                (constraints.maxWidth / 15.8 * scale).clamp(14.5, 25.5);
+            final heightCap =
+                isOpeningSpread ? slotHeight * 0.56 : slotHeight * 0.54;
+            final baseFontSize = math.min(widthBasedSize, heightCap);
+            final basmalahSize = (baseFontSize * 0.80).clamp(13.5, 20.5);
+            final bannerHeight = (slotHeight * 0.86).clamp(28.0, 42.0);
 
             final rows = <Widget>[];
             for (final line in qPage.lines) {
@@ -608,46 +758,27 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
                   ),
                 );
               } else {
-                // أسطر الآيات: نستخدم QCF4 الأصلي أو الخط المختار
                 final isCentered =
                     isOpeningSpread || pageNumber >= 602 || line.tokens.length <= 5;
                 rows.add(
                   SizedBox(
                     height: slotHeight,
                     width: double.infinity,
-                    child: useQcf4
-                        ? _Qcf4LineWidget(
-                            tokens: line.tokens,
-                            fontSize: baseFontSize,
-                            paper: paper,
-                            frame: frame,
-                            centered: isCentered,
-                            highlightSurah: _highlightSurah,
-                            highlightAyah: _highlightAyah,
-                            onTapAyah: (sNum, aNum) {
-                              _showAyahSheet(
-                                _surahByNumber(sNum),
-                                _ayahByKey(sNum, aNum),
-                              );
-                            },
-                          )
-                        : _FallbackUnicodeLineWidget(
-                            tokens: line.tokens,
-                            fontFamily: fallbackFamily,
-                            fontSize: baseFontSize * 0.86,
-                            paper: paper,
-                            frame: frame,
-                            centered: isCentered,
-                            allSurahs: widget.allSurahs,
-                            highlightSurah: _highlightSurah,
-                            highlightAyah: _highlightAyah,
-                            onTapAyah: (sNum, aNum) {
-                              _showAyahSheet(
-                                _surahByNumber(sNum),
-                                _ayahByKey(sNum, aNum),
-                              );
-                            },
-                          ),
+                    child: _Qcf4LineWidget(
+                      tokens: line.tokens,
+                      fontSize: baseFontSize,
+                      paper: paper,
+                      frame: frame,
+                      centered: isCentered,
+                      highlightSurah: _highlightSurah,
+                      highlightAyah: _highlightAyah,
+                      onTapAyah: (sNum, aNum) {
+                        _showAyahSheet(
+                          _surahByNumber(sNum),
+                          _ayahByKey(sNum, aNum),
+                        );
+                      },
+                    ),
                   ),
                 );
               }
@@ -660,6 +791,195 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
               children: rows,
             );
           },
+        ),
+      ),
+    );
+  }
+
+  /// بناء صفحة مكبّرة بالعرض الطولي بخط مصحف المدينة الرسمي QCF4 دون أي FittedBox لتصغير النص
+  Widget _buildEnlargedQcf4Page(
+    int pageNumber,
+    MushafFrameStyle frame,
+    MushafPaperStyle paper,
+    double quranFontSize,
+  ) {
+    final qPage = _pages?[pageNumber];
+    if (qPage == null) return const SizedBox.shrink();
+
+    final fontsReady = Qcf4Service.instance.arePageFontsLoaded(qPage);
+    if (!fontsReady) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _requestPageFontsOnce(pageNumber);
+      });
+      return SizedBox(
+        height: 180,
+        child: Center(
+          child: CircularProgressIndicator(
+            color: frame.primary,
+            strokeWidth: 2,
+          ),
+        ),
+      );
+    }
+
+    final juzNum = _pageJuzMap[pageNumber] ?? 1;
+    final juzTitle = ArabicTextUtils.juzTitle(juzNum);
+    final surahNamesHeader = qPage.surahs
+        .map((s) => 'سورة ${s.nameArabic}')
+        .join('    ');
+    final largeFontSize = quranFontSize * 1.08;
+    final basmalahSize = (largeFontSize * 0.78).clamp(18.0, 28.0);
+    final bannerHeight = (quranFontSize * 1.85).clamp(38.0, 56.0);
+    final badgeColor =
+        paper.isDark ? frame.dark.withValues(alpha: 0.9) : frame.badgeBg;
+    final badgeTextColor =
+        paper.isDark ? paper.textColor : const Color(0xFF0E1012);
+
+    // تجميع كلمات الآيات المتصلة في فقرات RTL طبيعية حتى تتدفق بسلاسة مع الخط الكبير
+    final sections = <Widget>[];
+    final currentTokens = <Qcf4Token>[];
+
+    void flushWordRun() {
+      if (currentTokens.isEmpty) return;
+      final wrapChildren = <Widget>[];
+      for (final t in currentTokens) {
+        final sNum = t.surahNumber;
+        final aNum = t.ayahNumber;
+        final isHl = sNum != null &&
+            aNum != null &&
+            _highlightSurah == sNum &&
+            _highlightAyah == aNum;
+        if (t.isAyahEnd && aNum != null) {
+          wrapChildren.add(
+            GestureDetector(
+              onTap: sNum != null
+                  ? () => _showAyahSheet(
+                        _surahByNumber(sNum),
+                        _ayahByKey(sNum, aNum),
+                      )
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: MushafAyahRosette(
+                  ayahNumber: aNum,
+                  fillColor: isHl ? frame.dark : badgeColor,
+                  textColor: isHl ? Colors.white : badgeTextColor,
+                  goldColor: frame.goldTrim,
+                  size: (largeFontSize * 0.88).clamp(22.0, 34.0),
+                ),
+              ),
+            ),
+          );
+        } else {
+          final textWidget = Text(
+            t.char,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontFamily: t.fontFamily,
+              fontSize: largeFontSize,
+              color: paper.textColor,
+              height: 1.32,
+            ),
+          );
+          wrapChildren.add(
+            GestureDetector(
+              onTap: (sNum != null && aNum != null)
+                  ? () => _showAyahSheet(
+                        _surahByNumber(sNum),
+                        _ayahByKey(sNum, aNum),
+                      )
+                  : null,
+              child: isHl
+                  ? Container(
+                      color: frame.primary.withValues(alpha: 0.28),
+                      child: textWidget,
+                    )
+                  : textWidget,
+            ),
+          );
+        }
+      }
+      sections.add(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              textDirection: TextDirection.rtl,
+              spacing: 1,
+              runSpacing: 8,
+              children: wrapChildren,
+            ),
+          ),
+        ),
+      );
+      currentTokens.clear();
+    }
+
+    for (final line in qPage.lines) {
+      if (line.isSurahHeaderLine) {
+        flushWordRun();
+        final tok = line.tokens.first;
+        final sModel = _surahByNumber(tok.surahNumber ?? 1);
+        sections.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: MushafSurahBanner(
+              surahName: sModel.arabicName,
+              qcf4HeaderChar: tok.char,
+              frame: frame,
+              paper: paper,
+              height: bannerHeight,
+            ),
+          ),
+        );
+      } else if (line.isBismillahLine) {
+        flushWordRun();
+        final tok = line.tokens.first;
+        sections.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Center(
+              child: Text(
+                tok.char,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: tok.fontFamily,
+                  fontSize: basmalahSize,
+                  color: paper.textColor,
+                  height: 1.15,
+                ),
+              ),
+            ),
+          ),
+        );
+      } else {
+        currentTokens.addAll(line.tokens);
+      }
+    }
+    flushWordRun();
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => setState(() => _showChrome = !_showChrome),
+      child: MushafOrnateFrame(
+        frame: frame,
+        paper: paper,
+        juzTitle: juzTitle,
+        surahTitle: surahNamesHeader,
+        pageNumber: pageNumber,
+        shrinkWrapContent: true,
+        onHeaderTap: () => _jumpToPage(pageNumber),
+        onPageTap: _openJumpSheet,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: sections,
+          ),
         ),
       ),
     );
@@ -902,8 +1222,8 @@ class _MushafPageReaderScreenState extends State<MushafPageReaderScreen> {
 }
 
 /// سطر واحد أصلي بخط مجمع الملك فهد QCF4 (1441 هـ - خط عثمان طه)
-/// يستخدم Row باتجاه RTL صريح لضمان ترتيب الكلمات من اليمين إلى اليسار بنسبة 100%
-/// (لأن محارف PUA تعاملها خوارزمية Unicode Bidi كيسار-ليمين داخل Text.rich)
+/// يدمج الكلمات المتجاورة غير المظلّلة لنفس الآية والخط في عنصر Text واحد مقلوب الترتيب
+/// باتجاه LTR (لأن محارف PUA لها فئة Bidi=L) لتقليل عدد العناصر 6× وتسريع تقليب الصفحات
 class _Qcf4LineWidget extends StatelessWidget {
   final List<Qcf4Token> tokens;
   final double fontSize;
@@ -934,7 +1254,9 @@ class _Qcf4LineWidget extends StatelessWidget {
         paper.isDark ? paper.textColor : const Color(0xFF0E1012);
 
     final children = <Widget>[];
-    for (final t in tokens) {
+    var i = 0;
+    while (i < tokens.length) {
+      final t = tokens[i];
       final sNum = t.surahNumber;
       final aNum = t.ayahNumber;
       final isHl = sNum != null &&
@@ -945,43 +1267,97 @@ class _Qcf4LineWidget extends StatelessWidget {
       if (t.isAyahEnd && aNum != null) {
         children.add(
           GestureDetector(
-            onTap: (sNum != null) ? () => onTapAyah(sNum, aNum) : null,
+            onTap: sNum != null ? () => onTapAyah(sNum, aNum) : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2.0),
               child: MushafAyahRosette(
                 ayahNumber: aNum,
                 fillColor: isHl ? frame.dark : badgeColor,
                 textColor: isHl ? Colors.white : badgeTextColor,
+                goldColor: frame.goldTrim,
                 size: (fontSize * 0.94).clamp(18.0, 26.0),
               ),
             ),
           ),
         );
-      } else {
-        children.add(
-          GestureDetector(
-            onTap: (sNum != null && aNum != null)
-                ? () => onTapAyah(sNum, aNum)
-                : null,
-            child: Container(
-              color: isHl
-                  ? frame.primary.withValues(alpha: 0.28)
-                  : Colors.transparent,
-              child: Text(
-                t.char,
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  fontFamily: t.fontFamily,
-                  fontSize: fontSize,
-                  color: paper.textColor,
-                  height: 1.0,
-                ),
-              ),
-            ),
+        i++;
+        continue;
+      }
+
+      if (t.isWord && !isHl) {
+        final run = <Qcf4Token>[t];
+        var j = i + 1;
+        while (j < tokens.length) {
+          final next = tokens[j];
+          final nHl = next.surahNumber != null &&
+              next.ayahNumber != null &&
+              highlightSurah == next.surahNumber &&
+              highlightAyah == next.ayahNumber;
+          if (next.isWord &&
+              !nHl &&
+              next.surahNumber == sNum &&
+              next.ayahNumber == aNum &&
+              next.fontFamily == t.fontFamily) {
+            run.add(next);
+            j++;
+          } else {
+            break;
+          }
+        }
+        final combined = run.length == 1
+            ? t.char
+            : String.fromCharCodes(
+                run.reversed.map((tok) => tok.char.codeUnitAt(0)),
+              );
+        final textWidget = Text(
+          combined,
+          maxLines: 1,
+          softWrap: false,
+          textDirection: TextDirection.ltr,
+          style: TextStyle(
+            fontFamily: t.fontFamily,
+            fontSize: fontSize,
+            color: paper.textColor,
+            height: 1.0,
           ),
         );
+        children.add(
+          (sNum != null && aNum != null)
+              ? GestureDetector(
+                  onTap: () => onTapAyah(sNum, aNum),
+                  child: textWidget,
+                )
+              : textWidget,
+        );
+        i = j;
+        continue;
       }
+
+      final textWidget = Text(
+        t.char,
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          fontFamily: t.fontFamily,
+          fontSize: fontSize,
+          color: paper.textColor,
+          height: 1.0,
+        ),
+      );
+      children.add(
+        GestureDetector(
+          onTap: (sNum != null && aNum != null)
+              ? () => onTapAyah(sNum, aNum)
+              : null,
+          child: isHl
+              ? Container(
+                  color: frame.primary.withValues(alpha: 0.28),
+                  child: textWidget,
+                )
+              : textWidget,
+        ),
+      );
+      i++;
     }
 
     return Directionality(
@@ -1001,89 +1377,6 @@ class _Qcf4LineWidget extends StatelessWidget {
   }
 }
 
-/// عارض بديل بخط AmiriQuran / ScheherazadeNew (في حال غيّره المستخدم من الإعدادات)
-class _FallbackUnicodeLineWidget extends StatelessWidget {
-  final List<Qcf4Token> tokens;
-  final String fontFamily;
-  final double fontSize;
-  final MushafPaperStyle paper;
-  final MushafFrameStyle frame;
-  final bool centered;
-  final List<SurahModel> allSurahs;
-  final int? highlightSurah;
-  final int? highlightAyah;
-  final void Function(int surah, int ayah) onTapAyah;
-
-  const _FallbackUnicodeLineWidget({
-    required this.tokens,
-    required this.fontFamily,
-    required this.fontSize,
-    required this.paper,
-    required this.frame,
-    required this.centered,
-    required this.allSurahs,
-    required this.highlightSurah,
-    required this.highlightAyah,
-    required this.onTapAyah,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final badgeColor =
-        paper.isDark ? frame.dark.withValues(alpha: 0.9) : frame.badgeBg;
-    final badgeTextColor =
-        paper.isDark ? paper.textColor : const Color(0xFF0E1012);
-
-    // جمع أرقام الآيات في السطر وعرض النص العربي النظيف بخط AmiriQuran
-    final seen = <String>{};
-    final items = <Widget>[];
-    for (final t in tokens) {
-      if (t.surahNumber == null || t.ayahNumber == null) continue;
-      final key = '${t.surahNumber}:${t.ayahNumber}';
-      if (!seen.add(key)) continue;
-      final s = allSurahs[(t.surahNumber! - 1).clamp(0, allSurahs.length - 1)];
-      final a = s.ayahs[(t.ayahNumber! - 1).clamp(0, s.ayahs.length - 1)];
-      items.add(
-        GestureDetector(
-          onTap: () => onTapAyah(s.number, a.numberInSurah),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                a.displayText(s.number),
-                style: TextStyle(
-                  fontFamily: fontFamily,
-                  fontSize: fontSize,
-                  color: paper.textColor,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(width: 4),
-              MushafAyahRosette(
-                ayahNumber: a.numberInSurah,
-                fillColor: badgeColor,
-                textColor: badgeTextColor,
-                size: (fontSize * 0.92).clamp(17.0, 24.0),
-              ),
-              const SizedBox(width: 6),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(mainAxisSize: MainAxisSize.min, children: items),
-        ),
-      ),
-    );
-  }
-}
-
 class _QuickMushafAppearanceSheet extends StatelessWidget {
   final SettingsController settings;
 
@@ -1091,17 +1384,19 @@ class _QuickMushafAppearanceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
         final s = settings;
+        final isEnlarged = s.quranFontSize > 22.0;
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'تخصيص مظهر المصحف الشريف',
+                'تخصيص مظهر وحجم خط المصحف',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
               ),
@@ -1112,6 +1407,100 @@ class _QuickMushafAppearanceSheet extends StatelessWidget {
                 fontFamily: s.mushafFontFamily,
               ),
               const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'حجم خط المصحف (QCF4)',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isEnlarged
+                          ? cs.primary.withValues(alpha: 0.14)
+                          : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '${AppConstants.toArabicDigits(s.quranFontSize.round())}${isEnlarged ? ' • مكبّر (طولي)' : ' • مصحف ١٥ سطراً'}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: isEnlarged ? cs.primary : cs.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: 'تصغير الخط',
+                    onPressed: s.quranFontSize > 17
+                        ? () => s.setQuranFontSize(s.quranFontSize - 1)
+                        : null,
+                    icon: const Text(
+                      'A-',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: s.quranFontSize.clamp(17, 36),
+                      min: 17,
+                      max: 36,
+                      divisions: 19,
+                      onChanged: s.setQuranFontSize,
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'تكبير الخط',
+                    onPressed: s.quranFontSize < 36
+                        ? () => s.setQuranFontSize(s.quranFontSize + 1)
+                        : null,
+                    icon: const Text(
+                      'A+',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              if (isEnlarged)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.primaryContainer.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: cs.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.swap_vert_rounded, size: 17, color: cs.primary),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'تم تفعيل العرض الطولي تلقائياً لوضوح الخط الكبير بدون تصغير.',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 6),
               const Text('اتجاه التقليب',
                   style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
@@ -1128,11 +1517,19 @@ class _QuickMushafAppearanceSheet extends StatelessWidget {
                     label: Text('طولي'),
                   ),
                 ],
-                selected: {s.mushafScrollMode},
-                onSelectionChanged: (set) => s.setMushafScrollMode(set.first),
+                selected: {
+                  isEnlarged ? MushafScrollMode.vertical : s.mushafScrollMode,
+                },
+                onSelectionChanged: (set) {
+                  final next = set.first;
+                  if (isEnlarged && next == MushafScrollMode.horizontal) {
+                    s.setQuranFontSize(20.0);
+                  }
+                  s.setMushafScrollMode(next);
+                },
               ),
               const SizedBox(height: 12),
-              const Text('لون البرواز الزخرفي (مطابق للصور)',
+              const Text('لون البرواز الزخرفي المذهّب',
                   style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Wrap(
@@ -1174,26 +1571,33 @@ class _QuickMushafAppearanceSheet extends StatelessWidget {
                 }).toList(),
               ),
               const SizedBox(height: 12),
-              const Text('خط المصحف الشريف',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: 'UthmanicHafs',
-                    label: Text('مصحف المدينة (QCF4)'),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: cs.primary.withValues(alpha: 0.25),
                   ),
-                  ButtonSegment(
-                    value: 'Amiri',
-                    label: Text('نسخ أميري قرآني'),
-                  ),
-                  ButtonSegment(
-                    value: 'ScheherazadeNew',
-                    label: Text('عثماني كلاسيكي'),
-                  ),
-                ],
-                selected: {s.mushafFontFamily},
-                onSelectionChanged: (set) => s.setMushafFontFamily(set.first),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.verified_rounded, size: 19, color: cs.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'الخط المعتمد: مصحف المدينة الرسمي QCF4 (مجمع الملك فهد — ١٤٤١ هـ)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.8,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1480,7 +1884,7 @@ class _MushafAyahTafsirSheetState extends State<_MushafAyahTafsirSheet> {
   }
 }
 
-/// فيزياء تقليب خفيفة وسريعة جداً تشبه تقليب صفحات المصحف الورقي الحقيقي
+/// فيزياء تقليب فائقة الخفة وسريعة الاستجابة تشبه تقليب صفحات المصحف الورقي الحقيقي
 class _LightMushafPagePhysics extends PageScrollPhysics {
   const _LightMushafPagePhysics({super.parent});
 
@@ -1491,14 +1895,14 @@ class _LightMushafPagePhysics extends PageScrollPhysics {
 
   @override
   SpringDescription get spring => const SpringDescription(
-        mass: 0.55,
-        stiffness: 230.0,
-        damping: 26.0,
+        mass: 0.42,
+        stiffness: 260.0,
+        damping: 27.0,
       );
 
   @override
-  double get minFlingVelocity => 170.0;
+  double get minFlingVelocity => 125.0;
 
   @override
-  double get dragStartDistanceMotionThreshold => 3.5;
+  double get dragStartDistanceMotionThreshold => 2.0;
 }

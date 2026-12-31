@@ -49,7 +49,7 @@ void dhikrWorkmanagerDispatcher() {
       final lockScreen = prefs.getBool('notif_lock_screen') ?? true;
 
       final plugin = FlutterLocalNotificationsPlugin();
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('@drawable/ic_stat_noor');
       const darwinInit = DarwinInitializationSettings();
       await plugin.initialize(
         settings: const InitializationSettings(
@@ -74,7 +74,7 @@ void dhikrWorkmanagerDispatcher() {
   });
 }
 
-/// محرك تنبيهات الأذكار على شاشة الجوال + شاشة القفل + البطاقة العائمة (الإصدار 6.0)
+/// محرك تنبيهات الأذكار على شاشة الجوال + شاشة القفل + البطاقة العائمة (الإصدار 6.2)
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
@@ -122,6 +122,7 @@ class NotificationService {
       _channelNameFor(sound: sound, vibrate: vibrate),
       channelDescription:
           'إشعارات عالية الأولوية لعرض الأذكار على شاشة الجوال وشاشة القفل بشكل دوري',
+      icon: '@drawable/ic_stat_noor',
       importance: Importance.max,
       priority: Priority.max,
       playSound: sound,
@@ -158,7 +159,7 @@ class NotificationService {
     if (kIsWeb) return;
 
     try {
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('@drawable/ic_stat_noor');
       const darwinInit = DarwinInitializationSettings(
         requestAlertPermission: true,
         requestBadgePermission: true,

@@ -16,7 +16,7 @@ class SettingsController extends ChangeNotifier {
   // المظهر العام والخطوط
   AppPalette palette = AppPalette.emeraldGold;
   ThemeMode themeMode = ThemeMode.light;
-  double quranFontSize = 24.5;
+  double quranFontSize = 20.0;
   double generalFontSize = 18;
 
   // تخصيص المصحف المطبوع الموحد (البرواز، الأرضية، اتجاه التقليب، الخط)
@@ -127,7 +127,7 @@ class SettingsController extends ChangeNotifier {
     final modeIdx = p.getInt('theme_mode') ?? ThemeMode.light.index;
     themeMode = ThemeMode.values[modeIdx.clamp(0, ThemeMode.values.length - 1)];
 
-    quranFontSize = p.getDouble('quran_font_size') ?? 24.5;
+    quranFontSize = (p.getDouble('quran_font_size') ?? 20.0).clamp(17.0, 36.0);
     generalFontSize = p.getDouble('general_font_size') ?? 18;
 
     // تخصيص المصحف
@@ -138,7 +138,11 @@ class SettingsController extends ChangeNotifier {
     final scrollIdx = p.getInt('mushaf_scroll_mode') ?? 0;
     mushafScrollMode = MushafScrollMode
         .values[scrollIdx.clamp(0, MushafScrollMode.values.length - 1)];
-    mushafFontFamily = p.getString('mushaf_font_family') ?? 'UthmanicHafs';
+    if (quranFontSize > 22.0) {
+      mushafScrollMode = MushafScrollMode.vertical;
+    }
+    // تثبيت خط مصحف المدينة الرسمي QCF4 دائماً
+    mushafFontFamily = 'UthmanicHafs';
     lastMushafPage = (p.getInt('last_mushaf_page') ?? 1).clamp(1, 604);
 
     // الختمة
@@ -264,8 +268,13 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setQuranFontSize(double value) async {
-    quranFontSize = value.clamp(16, 40);
+    quranFontSize = value.clamp(17, 36);
     await _prefs?.setDouble('quran_font_size', quranFontSize);
+    // عند تكبير الخط فوق المقاس القياسي يتحول العرض تلقائياً للطولي لوضوح أكبر بدون تصغير
+    if (quranFontSize > 22 && mushafScrollMode != MushafScrollMode.vertical) {
+      mushafScrollMode = MushafScrollMode.vertical;
+      await _prefs?.setInt('mushaf_scroll_mode', mushafScrollMode.index);
+    }
     notifyListeners();
   }
 
@@ -295,8 +304,9 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setMushafFontFamily(String family) async {
-    mushafFontFamily = family;
-    await _prefs?.setString('mushaf_font_family', family);
+    // تثبيت خط مصحف المدينة الرسمي QCF4 فقط بناءً على طلب المستخدم
+    mushafFontFamily = 'UthmanicHafs';
+    await _prefs?.setString('mushaf_font_family', mushafFontFamily);
     notifyListeners();
   }
 

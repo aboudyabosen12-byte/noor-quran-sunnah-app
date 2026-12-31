@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/mushaf_style.dart';
 
-/// إطار المصحف الشريف المطابق للمصحف المطبوع الفاخر:
-/// برواز مسنن ملوّن مزدان بالزخارف الإسلامية والنجوم الثمانية في الزوايا + ترويسة نظيفة خارج الإطار + رقم صفحة بالأسفل
+/// إطار المصحف الشريف الفاخر المطابق للمصاحف المطبوعة المذهّبة:
+/// برواز متدرج مزخرف بجديلة هندسية إسلامية + شمسات زوايا متعددة الطبقات + تيجان منتصف + ترويسة ورقم صفحة
 class MushafOrnateFrame extends StatelessWidget {
   final Widget child;
   final MushafFrameStyle frame;
@@ -13,6 +13,7 @@ class MushafOrnateFrame extends StatelessWidget {
   final String surahTitle;
   final int pageNumber;
   final String? sideLabel;
+  final bool shrinkWrapContent;
   final VoidCallback? onPageTap;
   final VoidCallback? onHeaderTap;
 
@@ -25,6 +26,7 @@ class MushafOrnateFrame extends StatelessWidget {
     required this.surahTitle,
     required this.pageNumber,
     this.sideLabel,
+    this.shrinkWrapContent = false,
     this.onPageTap,
     this.onHeaderTap,
   });
@@ -32,13 +34,36 @@ class MushafOrnateFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final borderColor =
-        paper.isDark ? frame.dark.withValues(alpha: 0.82) : frame.primary;
+        paper.isDark ? frame.dark.withValues(alpha: 0.92) : frame.primary;
     final darkAccent = paper.isDark ? frame.secondary : frame.dark;
-    final headerInk = paper.isDark ? paper.textColor : const Color(0xFF141517);
+    final goldTrim =
+        paper.isDark ? frame.goldTrim.withValues(alpha: 0.85) : frame.goldTrim;
+    final headerInk = paper.isDark ? paper.textColor : const Color(0xFF161513);
+
+    final frameBody = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _ScallopedMushafFramePainter(
+            bandColor: borderColor,
+            accentColor: darkAccent,
+            softColor: frame.secondary,
+            goldColor: goldTrim,
+            paperBg: paper.background,
+            isDark: paper.isDark,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            child: child,
+          ),
+        ),
+      ),
+    );
 
     return Container(
       color: paper.background,
       child: Column(
+        mainAxisSize: shrinkWrapContent ? MainAxisSize.min : MainAxisSize.max,
         children: [
           // الترويسة العلوية النظيفة خارج الإطار (يمين: الجزء | يسار: أسماء السور)
           GestureDetector(
@@ -50,6 +75,8 @@ class MushafOrnateFrame extends StatelessWidget {
                 textDirection: TextDirection.rtl,
                 child: Row(
                   children: [
+                    _TinyGoldStar(color: goldTrim),
+                    const SizedBox(width: 5),
                     Text(
                       juzTitle,
                       style: TextStyle(
@@ -76,44 +103,40 @@ class MushafOrnateFrame extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 5),
+                    _TinyGoldStar(color: goldTrim),
                   ],
                 ),
               ),
             ),
           ),
 
-          // البرواز الإسلامي المسنن المزخرف المحيط بكامل الصفحة (مع كاش رسومي RepaintBoundary لسلاسة التقليب)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _ScallopedMushafFramePainter(
-                    bandColor: borderColor,
-                    accentColor: darkAccent,
-                    softColor: frame.secondary,
-                    paperBg: paper.background,
-                    isDark: paper.isDark,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 23, 24, 23),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // البرواز الإسلامي المسنن المذهّب (كاش رسومي RepaintBoundary لسلاسة فائقة)
+          if (shrinkWrapContent) frameBody else Expanded(child: frameBody),
 
-          // رقم الصفحة النظيف أسفل الإطار تماماً مع زخرفة جانبية ناعمة
+          // رقم الصفحة النظيف أسفل الإطار مع حلية مذهبة متناظرة
           GestureDetector(
             onTap: onPageTap,
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.only(top: 3, bottom: 3),
+              padding: const EdgeInsets.only(top: 3, bottom: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _TinyDiamond(color: darkAccent.withValues(alpha: 0.55)),
+                  Container(
+                    width: 18,
+                    height: 0.9,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          goldTrim.withValues(alpha: 0.0),
+                          goldTrim.withValues(alpha: 0.78),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  _TinyDiamond(color: goldTrim),
                   const SizedBox(width: 8),
                   Text(
                     AppConstants.toArabicDigits(pageNumber),
@@ -126,7 +149,20 @@ class MushafOrnateFrame extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _TinyDiamond(color: darkAccent.withValues(alpha: 0.55)),
+                  _TinyDiamond(color: goldTrim),
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 18,
+                    height: 0.9,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          goldTrim.withValues(alpha: 0.78),
+                          goldTrim.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -157,8 +193,51 @@ class _TinyDiamond extends StatelessWidget {
   }
 }
 
-/// شريط عنوان السورة المزخرف بالزخارف الإسلامية:
-/// اسم السورة مضبوط ومتوازن تماماً داخل الخرطوشة البيضاء بدون أي خروج فوق أو تحت
+class _TinyGoldStar extends StatelessWidget {
+  final Color color;
+  const _TinyGoldStar({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(9, 9),
+      painter: _MiniStarPainter(color: color),
+    );
+  }
+}
+
+class _MiniStarPainter extends CustomPainter {
+  final Color color;
+  const _MiniStarPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final rOut = size.width * 0.48;
+    final rIn = size.width * 0.22;
+    final p = Path();
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4;
+      final r = i.isEven ? rOut : rIn;
+      final x = c.dx + r * math.cos(a);
+      final y = c.dy + r * math.sin(a);
+      if (i == 0) {
+        p.moveTo(x, y);
+      } else {
+        p.lineTo(x, y);
+      }
+    }
+    p.close();
+    canvas.drawPath(p, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniStarPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// شريط عنوان السورة المزخرف بالتذهيب الإسلامي الواقعي:
+/// اسم السورة مضبوط ومتوازن تماماً داخل الخرطوشة المذهبة بدون أي خروج فوق أو تحت
 class MushafSurahBanner extends StatelessWidget {
   final String surahName;
   final String? qcf4HeaderChar;
@@ -182,10 +261,13 @@ class MushafSurahBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ribbonColor =
-        paper.isDark ? frame.dark.withValues(alpha: 0.90) : frame.primary;
+        paper.isDark ? frame.dark.withValues(alpha: 0.94) : frame.primary;
     final darkAccent = paper.isDark ? frame.secondary : frame.dark;
-    final cartoucheBg = paper.isDark ? paper.background : Colors.white;
-    final inkColor = paper.isDark ? paper.textColor : const Color(0xFF0A0B0D);
+    final cartoucheBg =
+        paper.isDark ? paper.background : const Color(0xFFFFFDF8);
+    final goldTrim =
+        paper.isDark ? frame.goldTrim.withValues(alpha: 0.88) : frame.goldTrim;
+    final inkColor = paper.isDark ? paper.textColor : const Color(0xFF0B0A08);
 
     return SizedBox(
       height: height,
@@ -196,13 +278,14 @@ class MushafSurahBanner extends StatelessWidget {
           cartoucheBg: cartoucheBg,
           accentColor: darkAccent,
           softColor: frame.secondary,
+          goldColor: goldTrim,
           isDark: paper.isDark,
         ),
         child: Center(
           child: Padding(
-            // ضبط مساحة اسم السورة داخل الخرطوشة البيضاء بهامش مريح من جميع الجهات
+            // ضبط مساحة اسم السورة داخل الخرطوشة بهامش مريح من جميع الجهات
             padding: EdgeInsets.symmetric(
-              horizontal: 38,
+              horizontal: 42,
               vertical: height * 0.19,
             ),
             child: FittedBox(
@@ -213,7 +296,6 @@ class MushafSurahBanner extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'QCF4_QBSML',
-                        // تصغير متوازن حتى لا تتجاوز الحروف والتشكيل حدود الشريط أبداً
                         fontSize: height * 0.54,
                         color: inkColor,
                         height: 1.0,
@@ -236,12 +318,13 @@ class MushafSurahBanner extends StatelessWidget {
   }
 }
 
-/// وسم رقم الآية الزخرفي الممتلئ (نجمة إسلامية عشرية ناعمة بحد داخلي دقيق ورقم واضح)
+/// وسم رقم الآية الزخرفي الممتلئ (وردة عشرية إسلامية بحد مذهب مزدوج وإضاءة دافئة)
 class MushafAyahRosette extends StatelessWidget {
   final int ayahNumber;
   final Color fillColor;
   final Color textColor;
   final Color? ringColor;
+  final Color? goldColor;
   final double size;
 
   const MushafAyahRosette({
@@ -250,6 +333,7 @@ class MushafAyahRosette extends StatelessWidget {
     required this.fillColor,
     required this.textColor,
     this.ringColor,
+    this.goldColor,
     required this.size,
   });
 
@@ -261,7 +345,8 @@ class MushafAyahRosette extends StatelessWidget {
       child: CustomPaint(
         painter: _ScallopedRosettePainter(
           fillColor: fillColor,
-          ringColor: ringColor ?? textColor.withValues(alpha: 0.28),
+          ringColor: ringColor ?? textColor.withValues(alpha: 0.34),
+          goldColor: goldColor ?? const Color(0xFFC59B43),
         ),
         child: Center(
           child: Text(
@@ -269,7 +354,7 @@ class MushafAyahRosette extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Cairo',
-              fontSize: size * (ayahNumber >= 100 ? 0.35 : 0.46),
+              fontSize: size * (ayahNumber >= 100 ? 0.34 : 0.45),
               fontWeight: FontWeight.w800,
               color: textColor,
               height: 1.0,
@@ -297,7 +382,7 @@ class MushafMiniPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 204,
+      height: 208,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: MushafOrnateFrame(
@@ -349,7 +434,8 @@ class MushafMiniPreview extends StatelessWidget {
                       textColor: paper.isDark
                           ? paper.textColor
                           : const Color(0xFF0E1012),
-                      ringColor: frame.dark.withValues(alpha: 0.45),
+                      ringColor: frame.dark.withValues(alpha: 0.50),
+                      goldColor: frame.goldTrim,
                       size: 19,
                     ),
                     Text(
@@ -368,7 +454,8 @@ class MushafMiniPreview extends StatelessWidget {
                       textColor: paper.isDark
                           ? paper.textColor
                           : const Color(0xFF0E1012),
-                      ringColor: frame.dark.withValues(alpha: 0.45),
+                      ringColor: frame.dark.withValues(alpha: 0.50),
+                      goldColor: frame.goldTrim,
                       size: 19,
                     ),
                   ],
@@ -382,11 +469,13 @@ class MushafMiniPreview extends StatelessWidget {
   }
 }
 
-/// رسّام البرواز الإسلامي المسنن المزخرف بنقوش الألماس والنجوم الثمانية في الزوايا
+/// رسّام البرواز الإسلامي المذهّب:
+/// تدرج لوني عميق، جديلة معينات ونجوم ثمانية متصلة، شمسات زوايا متعددة الطبقات، وتيجان منتصف رقيقة
 class _ScallopedMushafFramePainter extends CustomPainter {
   final Color bandColor;
   final Color accentColor;
   final Color softColor;
+  final Color goldColor;
   final Color paperBg;
   final bool isDark;
 
@@ -394,53 +483,83 @@ class _ScallopedMushafFramePainter extends CustomPainter {
     required this.bandColor,
     required this.accentColor,
     required this.softColor,
+    required this.goldColor,
     required this.paperBg,
     required this.isDark,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    const outerInset = 4.0;
-    const bandWidth = 15.5;
-    const toothDepth = 3.5;
-    const toothStep = 14.0;
+    const outerInset = 4.5;
+    const bandWidth = 15.8;
+    const toothDepth = 3.2;
+    const toothStep = 13.0;
 
-    final path = Path();
     final left = outerInset;
     final top = outerInset;
     final right = size.width - outerInset;
     final bottom = size.height - outerInset;
 
-    // الحافة الخارجية المسننة بنقوش متناظرة
-    path.moveTo(left, top);
+    final outerPath = Path()..moveTo(left, top);
     for (double x = left; x < right; x += toothStep) {
       final mid = (x + toothStep / 2).clamp(left, right);
       final end = (x + toothStep).clamp(left, right);
-      path.lineTo(mid, top - toothDepth);
-      path.lineTo(end, top);
+      outerPath.lineTo(mid, top - toothDepth);
+      outerPath.lineTo(end, top);
     }
     for (double y = top; y < bottom; y += toothStep) {
       final mid = (y + toothStep / 2).clamp(top, bottom);
       final end = (y + toothStep).clamp(top, bottom);
-      path.lineTo(right + toothDepth, mid);
-      path.lineTo(right, end);
+      outerPath.lineTo(right + toothDepth, mid);
+      outerPath.lineTo(right, end);
     }
     for (double x = right; x > left; x -= toothStep) {
       final mid = (x - toothStep / 2).clamp(left, right);
       final end = (x - toothStep).clamp(left, right);
-      path.lineTo(mid, bottom + toothDepth);
-      path.lineTo(end, bottom);
+      outerPath.lineTo(mid, bottom + toothDepth);
+      outerPath.lineTo(end, bottom);
     }
     for (double y = bottom; y > top; y -= toothStep) {
       final mid = (y - toothStep / 2).clamp(top, bottom);
       final end = (y - toothStep).clamp(top, bottom);
-      path.lineTo(left - toothDepth, mid);
-      path.lineTo(left, end);
+      outerPath.lineTo(left - toothDepth, mid);
+      outerPath.lineTo(left, end);
     }
-    path.close();
+    outerPath.close();
 
-    // تعبئة البرواز الخارجي
-    canvas.drawPath(path, Paint()..color = bandColor);
+    // تعبئة البرواز بتدرج معدني ناعم يعطي عمقاً واقعياً
+    final outerBounds = Rect.fromLTRB(
+      left - toothDepth,
+      top - toothDepth,
+      right + toothDepth,
+      bottom + toothDepth,
+    );
+    final bandPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: isDark
+            ? [
+                bandColor,
+                Color.lerp(bandColor, Colors.black, 0.28)!,
+                bandColor,
+              ]
+            : [
+                Color.lerp(bandColor, softColor, 0.25)!,
+                bandColor,
+                Color.lerp(bandColor, accentColor, 0.20)!,
+              ],
+      ).createShader(outerBounds);
+    canvas.drawPath(outerPath, bandPaint);
+
+    // حافة خارجية مذهبة رقيقة
+    canvas.drawPath(
+      outerPath,
+      Paint()
+        ..color = goldColor.withValues(alpha: isDark ? 0.52 : 0.68)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.85,
+    );
 
     // المستطيل الداخلي النقي للقراءة
     final innerRect = Rect.fromLTRB(
@@ -451,75 +570,124 @@ class _ScallopedMushafFramePainter extends CustomPainter {
     );
     canvas.drawRect(innerRect, Paint()..color = paperBg);
 
-    // نقش إسلامي متكرر داخل شريط البرواز (معينات متصلة ونقاط مضيئة)
+    // خيط مذهب فاصل في منتصف الشريط على كامل المحيط
+    final midTrack = innerRect.inflate(bandWidth * 0.5);
+    canvas.drawRect(
+      midTrack,
+      Paint()
+        ..color = goldColor.withValues(alpha: isDark ? 0.35 : 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7,
+    );
+
+    // نقش هندسي إسلامي متكرر داخل شريط البرواز (معينات متصلة + نجوم دقيقة مذهبة)
     final latticeColor = isDark
-        ? softColor.withValues(alpha: 0.42)
-        : Colors.white.withValues(alpha: 0.58);
-    final latticeDot = isDark
-        ? softColor.withValues(alpha: 0.65)
-        : accentColor.withValues(alpha: 0.42);
+        ? softColor.withValues(alpha: 0.45)
+        : Colors.white.withValues(alpha: 0.68);
+    final latticeDot = goldColor.withValues(alpha: isDark ? 0.75 : 0.88);
     final lp = Paint()
       ..color = latticeColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.85;
     final dp = Paint()..color = latticeDot;
+    final accentDot = Paint()
+      ..color = (isDark ? paperBg : accentColor).withValues(alpha: 0.55);
 
-    const step = 16.0;
+    const step = 15.0;
     final topCy = top + bandWidth / 2;
     final botCy = bottom - bandWidth / 2;
-    for (double x = left + bandWidth + 8; x < right - bandWidth - 4; x += step) {
-      _drawMiniDiamond(canvas, Offset(x, topCy), 4.2, lp, dp);
-      _drawMiniDiamond(canvas, Offset(x, botCy), 4.2, lp, dp);
+    for (double x = left + bandWidth + 9; x < right - bandWidth - 6; x += step) {
+      _drawGuillocheUnit(canvas, Offset(x, topCy), 4.6, lp, dp, accentDot);
+      _drawGuillocheUnit(canvas, Offset(x, botCy), 4.6, lp, dp, accentDot);
     }
     final leftCx = left + bandWidth / 2;
     final rightCx = right - bandWidth / 2;
-    for (double y = top + bandWidth + 8; y < bottom - bandWidth - 4; y += step) {
-      _drawMiniDiamond(canvas, Offset(leftCx, y), 4.2, lp, dp);
-      _drawMiniDiamond(canvas, Offset(rightCx, y), 4.2, lp, dp);
+    for (double y = top + bandWidth + 9; y < bottom - bandWidth - 6; y += step) {
+      _drawGuillocheUnit(canvas, Offset(leftCx, y), 4.6, lp, dp, accentDot);
+      _drawGuillocheUnit(canvas, Offset(rightCx, y), 4.6, lp, dp, accentDot);
     }
 
-    // نجوم ثمانية إسلامية في الزوايا الأربع
-    final cornerOuter = Paint()..color = paperBg;
-    final cornerFill = Paint()..color = accentColor.withValues(alpha: 0.78);
-    final cornerCenter = Paint()..color = isDark ? paperBg : Colors.white;
+    // شمسات زوايا متعددة الطبقات (أبيض عاجي + ذهب + لون غامق + نواة مضيئة)
+    final cornerOuter = Paint()..color = isDark ? paperBg : const Color(0xFFFFFDF8);
+    final cornerGold = Paint()..color = goldColor;
+    final cornerFill = Paint()..color = accentColor.withValues(alpha: 0.92);
+    final cornerCore = Paint()..color = isDark ? paperBg : const Color(0xFFFFF8E8);
     for (final c in [
       Offset(leftCx, topCy),
       Offset(rightCx, topCy),
       Offset(leftCx, botCy),
       Offset(rightCx, botCy),
     ]) {
-      _drawEightPointStar(canvas, c, 6.8, 3.6, cornerOuter);
-      _drawEightPointStar(canvas, c, 5.4, 2.7, cornerFill);
-      canvas.drawCircle(c, 1.5, cornerCenter);
+      _drawEightPointStar(canvas, c, 7.8, 4.3, cornerGold);
+      _drawEightPointStar(canvas, c, 6.7, 3.6, cornerOuter);
+      _drawEightPointStar(canvas, c, 5.2, 2.7, cornerFill);
+      canvas.drawCircle(c, 1.8, cornerGold);
+      canvas.drawCircle(c, 0.9, cornerCore);
     }
 
-    // خطان داخليان دقيقان لإبراز حدود صفحة المصحف
+    // تيجان مذهبة صغيرة على منتصف الحواف العلوية والسفلية
+    _drawCenterFinial(canvas, Offset(size.width / 2, topCy), goldColor,
+        cornerOuter.color, accentColor);
+    _drawCenterFinial(canvas, Offset(size.width / 2, botCy), goldColor,
+        cornerOuter.color, accentColor);
+
+    // خطوط حدود داخلية مزدوجة دقيقة ومذهّبة لإبراز صفحة المصحف
     canvas.drawRect(
       innerRect,
       Paint()
-        ..color = accentColor.withValues(alpha: 0.55)
+        ..color = goldColor.withValues(alpha: 0.78)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
+        ..strokeWidth = 1.15,
     );
     canvas.drawRect(
-      innerRect.deflate(2.5),
+      innerRect.deflate(2.3),
       Paint()
-        ..color = bandColor.withValues(alpha: 0.45)
+        ..color = accentColor.withValues(alpha: 0.52)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.6,
+        ..strokeWidth = 0.7,
+    );
+    canvas.drawRect(
+      innerRect.deflate(4.0),
+      Paint()
+        ..color = goldColor.withValues(alpha: 0.28)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.5,
     );
   }
 
-  void _drawMiniDiamond(
-      Canvas canvas, Offset c, double r, Paint stroke, Paint dot) {
+  void _drawGuillocheUnit(Canvas canvas, Offset c, double r, Paint stroke,
+      Paint goldDot, Paint innerDot) {
     final p = Path()
       ..moveTo(c.dx, c.dy - r)
-      ..lineTo(c.dx + r * 0.95, c.dy)
+      ..lineTo(c.dx + r * 0.96, c.dy)
       ..lineTo(c.dx, c.dy + r)
-      ..lineTo(c.dx - r * 0.95, c.dy)
+      ..lineTo(c.dx - r * 0.96, c.dy)
       ..close();
     canvas.drawPath(p, stroke);
-    canvas.drawCircle(c, 1.35, dot);
+    canvas.drawCircle(c, 1.85, goldDot);
+    canvas.drawCircle(c, 0.85, innerDot);
+  }
+
+  void _drawCenterFinial(Canvas canvas, Offset c, Color gold, Color ivory,
+      Color accent) {
+    final p = Path()
+      ..moveTo(c.dx - 16, c.dy)
+      ..quadraticBezierTo(c.dx - 8, c.dy - 6.5, c.dx, c.dy - 6.8)
+      ..quadraticBezierTo(c.dx + 8, c.dy - 6.5, c.dx + 16, c.dy)
+      ..quadraticBezierTo(c.dx + 8, c.dy + 6.5, c.dx, c.dy + 6.8)
+      ..quadraticBezierTo(c.dx - 8, c.dy + 6.5, c.dx - 16, c.dy)
+      ..close();
+    canvas.drawPath(p, Paint()..color = gold);
+    final inner = Path()
+      ..moveTo(c.dx - 12.5, c.dy)
+      ..quadraticBezierTo(c.dx - 6.5, c.dy - 4.7, c.dx, c.dy - 4.9)
+      ..quadraticBezierTo(c.dx + 6.5, c.dy - 4.7, c.dx + 12.5, c.dy)
+      ..quadraticBezierTo(c.dx + 6.5, c.dy + 4.7, c.dx, c.dy + 4.9)
+      ..quadraticBezierTo(c.dx - 6.5, c.dy + 4.7, c.dx - 12.5, c.dy)
+      ..close();
+    canvas.drawPath(inner, Paint()..color = ivory);
+    _drawEightPointStar(canvas, c, 3.6, 1.9, Paint()..color = accent);
+    canvas.drawCircle(c, 1.0, Paint()..color = gold);
   }
 
   void _drawEightPointStar(
@@ -544,16 +712,19 @@ class _ScallopedMushafFramePainter extends CustomPainter {
   bool shouldRepaint(covariant _ScallopedMushafFramePainter oldDelegate) =>
       oldDelegate.bandColor != bandColor ||
       oldDelegate.accentColor != accentColor ||
+      oldDelegate.softColor != softColor ||
+      oldDelegate.goldColor != goldColor ||
       oldDelegate.paperBg != paperBg ||
       oldDelegate.isDark != isDark;
 }
 
-/// رسّام شريط السورة المزخرف بالنجوم الإسلامية الثمانية وخطوط الزخرفة على الجانبين
+/// رسّام شريط السورة المذهّب المزخرف بالشميسات الإسلامية والخطوط المعدنية على الجانبين
 class _PrintedSurahRibbonPainter extends CustomPainter {
   final Color ribbonColor;
   final Color cartoucheBg;
   final Color accentColor;
   final Color softColor;
+  final Color goldColor;
   final bool isDark;
 
   _PrintedSurahRibbonPainter({
@@ -561,57 +732,68 @@ class _PrintedSurahRibbonPainter extends CustomPainter {
     required this.cartoucheBg,
     required this.accentColor,
     required this.softColor,
+    required this.goldColor,
     required this.isDark,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final vPad = size.height * 0.12;
+    final vPad = size.height * 0.11;
     final ribbonRect = Rect.fromLTRB(0, vPad, size.width, size.height - vPad);
     final rrect = RRect.fromRectAndRadius(ribbonRect, const Radius.circular(4));
 
-    canvas.drawRRect(rrect, Paint()..color = ribbonColor);
+    // تدرج لوني غني للشريط الزخرفي
+    final ribbonPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: isDark
+            ? [
+                ribbonColor,
+                Color.lerp(ribbonColor, Colors.black, 0.28)!,
+                ribbonColor,
+              ]
+            : [
+                Color.lerp(ribbonColor, softColor, 0.28)!,
+                ribbonColor,
+                Color.lerp(ribbonColor, accentColor, 0.22)!,
+              ],
+      ).createShader(ribbonRect);
+    canvas.drawRRect(rrect, ribbonPaint);
 
-    // إطار رفيع حول شريط السورة
+    // إطار خارجي مذهب مزدوج
     canvas.drawRRect(
       rrect,
       Paint()
-        ..color = accentColor.withValues(alpha: 0.42)
+        ..color = goldColor.withValues(alpha: 0.85)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9,
+        ..strokeWidth = 1.05,
+    );
+    canvas.drawRRect(
+      rrect.deflate(2.2),
+      Paint()
+        ..color = Colors.white.withValues(alpha: isDark ? 0.24 : 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.75,
     );
 
-    // خطان زخرفيان أعلى وأسفل الشريط
-    final linePaint = Paint()
-      ..color = Colors.white.withValues(alpha: isDark ? 0.25 : 0.62)
-      ..strokeWidth = 0.9;
-    canvas.drawLine(
-      Offset(4, ribbonRect.top + 2.6),
-      Offset(size.width - 4, ribbonRect.top + 2.6),
-      linePaint,
-    );
-    canvas.drawLine(
-      Offset(4, ribbonRect.bottom - 2.6),
-      Offset(size.width - 4, ribbonRect.bottom - 2.6),
-      linePaint,
-    );
-
-    // زخارف إسلامية (نجوم ثمانية ومعينات) على يمين ويسار الخرطوشة
+    // زخارف إسلامية (نجوم ثمانية مذهّبة + لآلئ عاجية) على يمين ويسار الخرطوشة
     final cx = size.width / 2;
     final cy = size.height / 2;
-    final halfW = (size.width * 0.24).clamp(64.0, 96.0);
+    final halfW = (size.width * 0.24).clamp(64.0, 98.0);
     final starPaint = Paint()
       ..color = isDark
-          ? softColor.withValues(alpha: 0.50)
-          : Colors.white.withValues(alpha: 0.62);
-    final dotPaint = Paint()..color = accentColor.withValues(alpha: 0.48);
+          ? softColor.withValues(alpha: 0.45)
+          : Colors.white.withValues(alpha: 0.72);
+    final goldDot = Paint()..color = goldColor.withValues(alpha: 0.90);
+    final accentDot = Paint()..color = accentColor.withValues(alpha: 0.62);
 
-    for (double x = 14; x < size.width - 10; x += 17) {
-      if ((x - cx).abs() < halfW + 18) continue;
+    for (double x = 15; x < size.width - 12; x += 16) {
+      if ((x - cx).abs() < halfW + 20) continue;
       final path = Path();
       for (var i = 0; i < 8; i++) {
         final a = i * math.pi / 4;
-        final r = i.isEven ? 6.0 : 2.8;
+        final r = i.isEven ? 6.2 : 2.9;
         final px = x + r * math.cos(a);
         final py = cy + r * math.sin(a);
         if (i == 0) {
@@ -622,42 +804,62 @@ class _PrintedSurahRibbonPainter extends CustomPainter {
       }
       path.close();
       canvas.drawPath(path, starPaint);
-      canvas.drawCircle(Offset(x, cy), 1.6, dotPaint);
+      canvas.drawCircle(Offset(x, cy), 2.1, goldDot);
+      canvas.drawCircle(Offset(x, cy), 1.0, accentDot);
     }
 
-    // الخرطوشة البيضاء المزخرفة في المنتصف (أقواس متماثلة + أطراف مدبّبة)
+    // الخرطوشة العاجية المزخرفة في المنتصف بإطار مذهب مزدوج وأطراف مدبّبة
     final halfH = size.height * 0.44;
-    final tipW = halfW + 18;
-    final cartouche = Path()
-      ..moveTo(cx - tipW, cy)
-      ..quadraticBezierTo(cx - halfW - 5, cy - halfH * 0.26, cx - halfW + 8,
-          cy - halfH * 0.72)
-      ..quadraticBezierTo(cx - halfW + 18, cy - halfH, cx, cy - halfH)
-      ..quadraticBezierTo(cx + halfW - 18, cy - halfH, cx + halfW - 8,
-          cy - halfH * 0.72)
-      ..quadraticBezierTo(
-          cx + halfW + 5, cy - halfH * 0.26, cx + tipW, cy)
-      ..quadraticBezierTo(cx + halfW + 5, cy + halfH * 0.26, cx + halfW - 8,
-          cy + halfH * 0.72)
-      ..quadraticBezierTo(cx + halfW - 18, cy + halfH, cx, cy + halfH)
-      ..quadraticBezierTo(cx - halfW + 18, cy + halfH, cx - halfW + 8,
-          cy + halfH * 0.72)
-      ..quadraticBezierTo(
-          cx - halfW - 5, cy + halfH * 0.26, cx - tipW, cy)
-      ..close();
+    final tipW = halfW + 19;
+    final cartouche = _buildCartouchePath(cx, cy, halfW, halfH, tipW);
 
+    // هالة ذهبية خفيفة خلف الخرطوشة
+    canvas.drawPath(
+      _buildCartouchePath(cx, cy, halfW + 1.4, halfH + 1.4, tipW + 2.2),
+      Paint()..color = goldColor.withValues(alpha: 0.85),
+    );
     canvas.drawPath(cartouche, Paint()..color = cartoucheBg);
     canvas.drawPath(
       cartouche,
       Paint()
-        ..color = accentColor.withValues(alpha: 0.42)
+        ..color = accentColor.withValues(alpha: 0.45)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9,
+        ..strokeWidth = 0.85,
+    );
+    canvas.drawPath(
+      _buildCartouchePath(cx, cy, halfW - 3.5, halfH - 2.6, tipW - 4.0),
+      Paint()
+        ..color = goldColor.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.6,
     );
 
-    // نقطتا زخرفة جانبيتان دقيقتان على طرفي الخرطوشة
-    canvas.drawCircle(Offset(cx - tipW + 7, cy), 1.8, dotPaint);
-    canvas.drawCircle(Offset(cx + tipW - 7, cy), 1.8, dotPaint);
+    // فصّان مذهّبان على طرفي الخرطوشة
+    for (final sideX in [cx - tipW + 7.5, cx + tipW - 7.5]) {
+      canvas.drawCircle(Offset(sideX, cy), 2.4, goldDot);
+      canvas.drawCircle(Offset(sideX, cy), 1.1, Paint()..color = cartoucheBg);
+    }
+  }
+
+  Path _buildCartouchePath(
+      double cx, double cy, double halfW, double halfH, double tipW) {
+    return Path()
+      ..moveTo(cx - tipW, cy)
+      ..quadraticBezierTo(cx - halfW - 5, cy - halfH * 0.28, cx - halfW + 8,
+          cy - halfH * 0.74)
+      ..quadraticBezierTo(cx - halfW + 18, cy - halfH, cx, cy - halfH)
+      ..quadraticBezierTo(cx + halfW - 18, cy - halfH, cx + halfW - 8,
+          cy - halfH * 0.74)
+      ..quadraticBezierTo(
+          cx + halfW + 5, cy - halfH * 0.28, cx + tipW, cy)
+      ..quadraticBezierTo(cx + halfW + 5, cy + halfH * 0.28, cx + halfW - 8,
+          cy + halfH * 0.74)
+      ..quadraticBezierTo(cx + halfW - 18, cy + halfH, cx, cy + halfH)
+      ..quadraticBezierTo(cx - halfW + 18, cy + halfH, cx - halfW + 8,
+          cy + halfH * 0.74)
+      ..quadraticBezierTo(
+          cx - halfW - 5, cy + halfH * 0.28, cx - tipW, cy)
+      ..close();
   }
 
   @override
@@ -665,17 +867,21 @@ class _PrintedSurahRibbonPainter extends CustomPainter {
       oldDelegate.ribbonColor != ribbonColor ||
       oldDelegate.cartoucheBg != cartoucheBg ||
       oldDelegate.accentColor != accentColor ||
+      oldDelegate.softColor != softColor ||
+      oldDelegate.goldColor != goldColor ||
       oldDelegate.isDark != isDark;
 }
 
-/// رسّام وردة الآية الممتلئة (10 فصوص متماثلة مع إطار رقيق أنيق)
+/// رسّام وردة الآية الممتلئة (10 فصوص متماثلة بحد مذهب مزدوج وإضاءة دافئة)
 class _ScallopedRosettePainter extends CustomPainter {
   final Color fillColor;
   final Color ringColor;
+  final Color goldColor;
 
   _ScallopedRosettePainter({
     required this.fillColor,
     required this.ringColor,
+    required this.goldColor,
   });
 
   @override
@@ -699,17 +905,40 @@ class _ScallopedRosettePainter extends CustomPainter {
       }
     }
     path.close();
-    canvas.drawPath(path, Paint()..color = fillColor);
+
+    final rect = Offset.zero & size;
+    final fillPaint = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.22, -0.25),
+        radius: 0.9,
+        colors: [
+          Color.lerp(fillColor, Colors.white, 0.24)!,
+          fillColor,
+        ],
+      ).createShader(rect);
+    canvas.drawPath(path, fillPaint);
+
+    // حلقة مذهّبة خارجية رفيعة + إطار داخلي أنيق
     canvas.drawPath(
       path,
       Paint()
-        ..color = ringColor
+        ..color = goldColor.withValues(alpha: 0.78)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.65,
+        ..strokeWidth = 0.85,
+    );
+    canvas.drawCircle(
+      Offset(cx, cy),
+      math.min(rx, ry) * 0.72,
+      Paint()
+        ..color = ringColor.withValues(alpha: 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.55,
     );
   }
 
   @override
   bool shouldRepaint(covariant _ScallopedRosettePainter oldDelegate) =>
-      oldDelegate.fillColor != fillColor || oldDelegate.ringColor != ringColor;
+      oldDelegate.fillColor != fillColor ||
+      oldDelegate.ringColor != ringColor ||
+      oldDelegate.goldColor != goldColor;
 }

@@ -45,10 +45,10 @@ void main() {
     expect(ArabicTextUtils.juzTitle(15), 'الجزء الخامس عشر');
   });
 
-  test('Developer info and v6.1.0 version match', () {
+  test('Developer info and v6.2.0 version match', () {
     expect(AppConstants.developerName, 'عبده هانى');
     expect(AppConstants.developerPhone, '01003454792');
-    expect(AppConstants.appVersion, '6.1.0');
+    expect(AppConstants.appVersion, '6.2.0');
   });
 
   test('Verified MP3Quran catalog contains 200+ complete 114-surah reciters', () async {
@@ -202,6 +202,37 @@ void main() {
     expect(NotificationService.isWithinQuietHours(14, 23, 5), isFalse);
     expect(NotificationService.isWithinQuietHours(10, 9, 12), isTrue);
     expect(NotificationService.isWithinQuietHours(12, 9, 12), isFalse);
+  });
+
+  test('v6.2.0 enforces QCF4-only font and auto-switches to vertical mode above 22', () async {
+    SharedPreferences.setMockInitialValues({
+      'mushaf_font_family': 'ScheherazadeNew',
+      'mushaf_scroll_mode': MushafScrollMode.horizontal.index,
+    });
+    final controller = SettingsController();
+    await controller.load();
+
+    // Fresh default stays in standard 15-line horizontal mode with QCF4 only
+    expect(controller.quranFontSize, 20.0);
+    expect(controller.mushafFontFamily, 'UthmanicHafs');
+    expect(controller.mushafScrollMode, MushafScrollMode.horizontal);
+
+    // Attempting to select removed legacy fonts stays on QCF4
+    await controller.setMushafFontFamily('Amiri');
+    expect(controller.mushafFontFamily, 'UthmanicHafs');
+    await controller.setMushafFontFamily('ScheherazadeNew');
+    expect(controller.mushafFontFamily, 'UthmanicHafs');
+
+    // Enlarging font above 22 automatically switches to vertical mode
+    await controller.setQuranFontSize(26);
+    expect(controller.quranFontSize, 26.0);
+    expect(controller.mushafScrollMode, MushafScrollMode.vertical);
+
+    // Clamping bounds hold at 17..36
+    await controller.setQuranFontSize(50);
+    expect(controller.quranFontSize, 36.0);
+    await controller.setQuranFontSize(10);
+    expect(controller.quranFontSize, 17.0);
   });
 
   testWidgets('App launches in RTL Arabic with all 5 navigation tabs', (tester) async {

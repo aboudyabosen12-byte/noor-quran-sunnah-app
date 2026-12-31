@@ -14,6 +14,19 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val channelName = "com.abdoehany.noor_islamic_app/overlay"
 
+    override fun onResume() {
+        super.onResume()
+        // ضمان تشغيل الذكر العائم ومنبّه شاشة القفل تلقائياً دون الحاجة لتشغيلهما يدوياً كل مرة
+        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(DhikrAlertNotifier.KEY_ENABLED, true)) {
+            val interval = prefs.getInt(DhikrAlertNotifier.KEY_INTERVAL, 15).coerceIn(1, 240)
+            DhikrOverlayAlarmReceiver.scheduleNext(this, interval)
+            if (prefs.getBoolean(DhikrAlertNotifier.KEY_KEEP_ALIVE, true)) {
+                DhikrOverlayKeepAliveService.start(this)
+            }
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)

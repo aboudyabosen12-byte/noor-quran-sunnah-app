@@ -144,29 +144,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         }).toList(),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'نوع خط المصحف الشريف والتفسير',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 6),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(
-                            value: 'UthmanicHafs',
-                            label: Text('مصحف المدينة QCF4'),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: cs.primary.withValues(alpha: 0.28),
                           ),
-                          ButtonSegment(
-                            value: 'ScheherazadeNew',
-                            label: Text('عثماني كلاسيكي'),
-                          ),
-                          ButtonSegment(
-                            value: 'Amiri',
-                            label: Text('نسخ أميري'),
-                          ),
-                        ],
-                        selected: {s.mushafFontFamily},
-                        onSelectionChanged: (set) =>
-                            s.setMushafFontFamily(set.first),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.verified_rounded,
+                                size: 20, color: cs.primary),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'خط المصحف المعتمد: مصحف المدينة الرسمي QCF4 (مجمع الملك فهد — ١٤٤١ هـ)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -286,18 +291,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'حجم خط المصحف الشريف',
+                            'حجم خط المصحف الشريف (QCF4)',
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          Text(AppConstants.toArabicDigits(
-                              s.quranFontSize.round())),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: s.quranFontSize > 22
+                                  ? cs.primary.withValues(alpha: 0.14)
+                                  : cs.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${AppConstants.toArabicDigits(s.quranFontSize.round())}${s.quranFontSize > 22 ? ' • عرض طولي' : ''}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                                color: s.quranFontSize > 22
+                                    ? cs.primary
+                                    : cs.onSurface,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'فوق ٢٢ يتحول العرض تلقائياً للطولي لتكبير خط مصحف المدينة بوضوح كامل بدون تصغير.',
+                        style: TextStyle(
+                          fontSize: 11.2,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
                       Slider(
-                        value: s.quranFontSize,
+                        value: s.quranFontSize.clamp(17, 36),
                         min: 17,
-                        max: 38,
-                        divisions: 21,
+                        max: 36,
+                        divisions: 19,
                         onChanged: s.setQuranFontSize,
                       ),
                       const SizedBox(height: 8),

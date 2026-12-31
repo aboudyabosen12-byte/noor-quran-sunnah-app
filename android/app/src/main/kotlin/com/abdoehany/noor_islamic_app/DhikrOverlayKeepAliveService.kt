@@ -112,7 +112,8 @@ class DhikrOverlayKeepAliveService : Service() {
         }
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_noor)
+            .setColor(android.graphics.Color.parseColor("#0E6E54"))
             .setContentTitle("نور القرآن • تذكير الأذكار نشط")
             .setContentText("يظهر ذكر على الشاشة وشاشة القفل $intervalText")
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -127,6 +128,17 @@ class DhikrOverlayKeepAliveService : Service() {
         } else {
             startForeground(NOTIF_ID, notification)
         }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // إعادة جدولة تلقائية سريعة عند إغلاق التطبيق من قائمة التطبيقات الحديثة
+        val prefs = getSharedPreferences(DhikrAlertNotifier.PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(DhikrAlertNotifier.KEY_ENABLED, true)) {
+            val intervalMinutes = prefs.getInt(DhikrAlertNotifier.KEY_INTERVAL, 15).coerceIn(1, 240)
+            DhikrOverlayAlarmReceiver.scheduleNext(this, intervalMinutes)
+            DhikrOverlayAlarmReceiver.scheduleServiceRestart(this, delaySeconds = 5)
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

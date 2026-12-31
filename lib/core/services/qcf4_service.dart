@@ -163,14 +163,14 @@ class Qcf4Service {
     final page = pages[pageNumber.clamp(1, 604)];
     if (page == null) return;
     await Future.wait(page.requiredFontKeys.map(ensureFontLoaded));
-    // تحميل مسبق لصفحتين قبل وبعد الصفحة الحالية لتقليب فوري وخفيف للغاية
+    // تحميل مسبق لثلاث صفحات قبل وبعد الصفحة الحالية لتقليب فوري وخفيف للغاية
     preloadAdjacentFonts(pageNumber);
   }
 
   void preloadAdjacentFonts(int pageNumber) {
     final pages = _pages;
     if (pages == null) return;
-    for (final delta in const [-1, 1, -2, 2]) {
+    for (final delta in const [-1, 1, -2, 2, -3, 3]) {
       final adj = pageNumber + delta;
       if (adj >= 1 && adj <= 604) {
         final p = pages[adj];

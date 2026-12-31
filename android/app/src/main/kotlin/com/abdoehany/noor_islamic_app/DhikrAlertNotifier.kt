@@ -275,7 +275,8 @@ object DhikrAlertNotifier {
         )
 
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_noor)
+            .setColor(android.graphics.Color.parseColor("#0E6E54"))
             .setContentTitle("۞ نور القرآن • وقت الذكر")
             .setContentText(dhikrText)
             .setStyle(

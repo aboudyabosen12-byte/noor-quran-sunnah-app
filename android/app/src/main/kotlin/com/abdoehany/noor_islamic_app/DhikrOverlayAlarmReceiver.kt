@@ -22,6 +22,8 @@ class DhikrOverlayAlarmReceiver : BroadcastReceiver() {
         val action = intent.action
         if (action == Intent.ACTION_BOOT_COMPLETED ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == Intent.ACTION_USER_PRESENT ||
+            action == ACTION_RESTART_KEEP_ALIVE ||
             action == "android.intent.action.QUICKBOOT_POWERON" ||
             action == "com.htc.intent.action.QUICKBOOT_POWERON"
         ) {
@@ -73,9 +75,26 @@ class DhikrOverlayAlarmReceiver : BroadcastReceiver() {
         const val KEY_DHIKRS = DhikrAlertNotifier.KEY_DHIKRS
         const val EXTRA_DIRECT_TEXT = "extra_direct_text"
         const val EXTRA_FORCE_LOCK_TEST = "extra_force_lock_test"
+        const val ACTION_RESTART_KEEP_ALIVE = "com.abdoehany.noor_islamic_app.RESTART_KEEP_ALIVE"
         private const val REQUEST_CODE = 7711
         private const val DELAY_TEST_REQUEST_CODE = 7719
         private const val LOCK_TEST_REQUEST_CODE = 7725
+        private const val RESTART_REQUEST_CODE = 7728
+
+        fun scheduleServiceRestart(context: Context, delaySeconds: Int = 5) {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, DhikrOverlayAlarmReceiver::class.java).apply {
+                action = ACTION_RESTART_KEEP_ALIVE
+            }
+            val pi = PendingIntent.getBroadcast(
+                context,
+                RESTART_REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val triggerAt = System.currentTimeMillis() + delaySeconds.coerceIn(2, 60) * 1000L
+            scheduleAlarmSafe(am, triggerAt, pi)
+        }
 
         private val defaultDhikrs = listOf(
             "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ",
