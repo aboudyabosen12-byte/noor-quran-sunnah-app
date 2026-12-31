@@ -14,7 +14,6 @@ import '../hadith/hadith_detail_screen.dart';
 import '../hadith/hadith_home_screen.dart';
 import '../misbaha/misbaha_screen.dart';
 import '../notifications/dhikr_alerts_screen.dart';
-import '../prayer/azan_settings_screen.dart';
 import '../prayer/islamic_calendar_screen.dart';
 import '../prayer/prayer_times_screen.dart';
 import '../quran/mushaf_page_reader_screen.dart';
@@ -402,21 +401,27 @@ class HomeScreen extends StatelessWidget {
             childAspectRatio: 1.28,
             children: [
               _QuickSectionCard(
-                title: 'المؤذن والمواقيت',
+                title: 'مواقيت الصلاة والقبلة',
                 subtitle: nextPrayer.next.name,
-                icon: Icons.mosque_rounded,
+                icon: Icons.access_time_filled_rounded,
                 color: cs.primary,
-                onTap: () => onNavigateTab(1),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PrayerTimesScreen(settings: settings),
+                    ),
+                  );
+                },
               ),
               _QuickSectionCard(
-                title: 'إعدادات المؤذن',
-                subtitle: '١٠ أصوات أوفلاين وتحميل',
-                icon: Icons.record_voice_over_rounded,
+                title: 'الأذكار العائمة',
+                subtitle: 'تظهر تلقائياً على الشاشة',
+                icon: Icons.notifications_active_rounded,
                 color: const Color(0xFF8C6A24),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => AzanSettingsScreen(settings: settings),
+                      builder: (_) => DhikrAlertsScreen(settings: settings),
                     ),
                   );
                 },
@@ -426,7 +431,7 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'القاهرة 98.2 • ١٧٠+ إذاعة',
                 icon: Icons.radio_rounded,
                 color: const Color(0xFF1E5F53),
-                onTap: () => onNavigateTab(2),
+                onTap: () => onNavigateTab(4),
               ),
               _QuickSectionCard(
                 title: 'التقويم الشهري',
@@ -483,7 +488,7 @@ class HomeScreen extends StatelessWidget {
                 subtitle: '١٤ قسماً • ١٠٥+ ذكراً كاملاً',
                 icon: Icons.wb_twilight_rounded,
                 color: const Color(0xFF7A4E2D),
-                onTap: () => onNavigateTab(4),
+                onTap: () => onNavigateTab(3),
               ),
               _QuickSectionCard(
                 title: 'المسبحة الذكية',

@@ -1,24 +1,18 @@
 package com.abdoehany.noor_islamic_app
 
 import android.app.AlarmManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val overlayChannelName = "com.abdoehany.noor_islamic_app/overlay"
-    private val azanChannelName = "com.abdoehany.noor_islamic_app/azan"
-    private var azanChannel: MethodChannel? = null
-    private var azanStateReceiver: BroadcastReceiver? = null
 
     override fun onResume() {
         super.onResume()
@@ -35,89 +29,6 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-
-        // قناة المؤذن الكامل وأصوات الأذان والتنبيه قبل الصلاة
-        val azanCh = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, azanChannelName)
-        azanChannel = azanCh
-        azanCh.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "scheduleAzans" -> {
-                    val masterEnabled = call.argument<Boolean>("masterEnabled") ?: true
-                    val defaultRaw = call.argument<String>("defaultRaw") ?: "azan_abdelbaset"
-                    val defaultMuezzinName = call.argument<String>("defaultMuezzinName") ?: "الشيخ عبد الباسط عبد الصمد"
-                    val respectSilent = call.argument<Boolean>("respectSilent") ?: false
-                    val fajrGradual = call.argument<Boolean>("fajrGradual") ?: true
-                    val vibrate = call.argument<Boolean>("vibrate") ?: true
-                    val showScreen = call.argument<Boolean>("showScreen") ?: true
-                    val scheduleJson = call.argument<String>("scheduleJson") ?: "[]"
-
-                    val prefs = getSharedPreferences(AzanAlarmReceiver.PREFS_NAME, Context.MODE_PRIVATE)
-                    prefs.edit()
-                        .putBoolean(AzanAlarmReceiver.KEY_MASTER_ENABLED, masterEnabled)
-                        .putString(AzanAlarmReceiver.KEY_DEFAULT_RAW, defaultRaw)
-                        .putString(AzanAlarmReceiver.KEY_DEFAULT_MUEZZIN_NAME, defaultMuezzinName)
-                        .putBoolean(AzanAlarmReceiver.KEY_RESPECT_SILENT, respectSilent)
-                        .putBoolean(AzanAlarmReceiver.KEY_FAJR_GRADUAL, fajrGradual)
-                        .putBoolean(AzanAlarmReceiver.KEY_VIBRATE, vibrate)
-                        .putBoolean(AzanAlarmReceiver.KEY_SHOW_SCREEN, showScreen)
-                        .putString(AzanAlarmReceiver.KEY_SCHEDULE_JSON, scheduleJson)
-                        .apply()
-
-                    if (masterEnabled) {
-                        AzanAlarmReceiver.scheduleFromJson(this, scheduleJson)
-                    } else {
-                        AzanAlarmReceiver.cancelAll(this)
-                    }
-                    result.success(true)
-                }
-                "previewAzan" -> {
-                    val rawName = call.argument<String>("rawName") ?: "azan_abdelbaset"
-                    val customPath = call.argument<String>("customPath")
-                    val muezzinName = call.argument<String>("muezzinName") ?: "الشيخ عبد الباسط عبد الصمد"
-                    val prayerName = call.argument<String>("prayerName") ?: "الظهر"
-                    val prayerKey = call.argument<String>("prayerKey") ?: "dhuhr"
-                    val openScreen = call.argument<Boolean>("openScreen") ?: false
-                    val mode = call.argument<String>("mode") ?: "full"
-
-                    AzanPlaybackService.start(this) {
-                        putExtra(AzanPlaybackService.EXTRA_PRAYER_KEY, prayerKey)
-                        putExtra(AzanPlaybackService.EXTRA_PRAYER_NAME, prayerName)
-                        putExtra(AzanPlaybackService.EXTRA_MUEZZIN_NAME, muezzinName)
-                        putExtra(AzanPlaybackService.EXTRA_RAW_NAME, rawName)
-                        if (!customPath.isNullOrBlank()) {
-                            putExtra(AzanPlaybackService.EXTRA_CUSTOM_PATH, customPath)
-                        }
-                        putExtra(AzanPlaybackService.EXTRA_MODE, mode)
-                        putExtra(AzanPlaybackService.EXTRA_SHOW_SCREEN, openScreen)
-                        putExtra(AzanPlaybackService.EXTRA_IS_PREVIEW, !openScreen)
-                        putExtra(AzanPlaybackService.EXTRA_VIBRATE, false)
-                    }
-                    result.success(true)
-                }
-                "stopAzan" -> {
-                    AzanPlaybackService.stop(this)
-                    result.success(true)
-                }
-                else -> result.notImplemented()
-            }
-        }
-
-        // استقبال تغيّر حالة الأذان لإيقاف الراديو تلقائياً في Flutter
-        if (azanStateReceiver == null) {
-            azanStateReceiver = object : BroadcastReceiver() {
-                override fun onReceive(context: Context?, intent: Intent?) {
-                    val playing = intent?.getBooleanExtra(AzanPlaybackService.EXTRA_PLAYING, false) ?: false
-                    val prayerName = intent?.getStringExtra(AzanPlaybackService.EXTRA_PRAYER_NAME) ?: ""
-                    azanChannel?.invokeMethod("onAzanState", mapOf("playing" to playing, "prayerName" to prayerName))
-                }
-            }
-            ContextCompat.registerReceiver(
-                this,
-                azanStateReceiver,
-                IntentFilter(AzanPlaybackService.ACTION_AZAN_STATE),
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-        }
 
         // قناة الأذكار العائمة والنغمات المخصصة وشاشة القفل
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, overlayChannelName)
@@ -349,13 +260,5 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-    }
-
-    override fun onDestroy() {
-        azanStateReceiver?.let {
-            runCatching { unregisterReceiver(it) }
-        }
-        azanStateReceiver = null
-        super.onDestroy()
     }
 }

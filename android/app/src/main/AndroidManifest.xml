@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
-        android:label="نور القرآن والمؤذن"
+        android:label="نور القرآن والسنة"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -38,37 +38,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-
-        <!-- شاشة الأذان الملكية فوق شاشة القفل -->
-        <activity
-            android:name=".AzanScreenActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:taskAffinity=""
-            android:excludeFromRecents="true"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:showOnLockScreen="true"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
-
-        <!-- خدمة تشغيل الأذان الكامل في الخلفية عبر قناة المنبه -->
-        <service
-            android:name=".AzanPlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-
-        <!-- مستقبل منبهات الأذان والتذكير قبل الصلاة -->
-        <receiver
-            android:name=".AzanAlarmReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                <action android:name="android.intent.action.TIME_SET"/>
-                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
-                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
-            </intent-filter>
-        </receiver>
 
         <!-- شاشة عرض الذكر الفاخرة فوق شاشة القفل (Lock Screen) -->
         <activity

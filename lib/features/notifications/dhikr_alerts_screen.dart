@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/services/azan_catalog.dart';
+import '../../core/services/dhikr_alert_catalog.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/overlay_bridge.dart';
 import '../../core/services/settings_controller.dart';
@@ -429,7 +429,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: AzanCatalog.overlayStyles.map((st) {
+                    children: DhikrAlertCatalog.overlayStyles.map((st) {
                       final sel = s.dhikrOverlayStyle == st.id;
                       return ChoiceChip(
                         avatar: CircleAvatar(
@@ -551,7 +551,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
           const SizedBox(height: 10),
           Card(
             child: Column(
-              children: AzanCatalog.dhikrTones.map((tone) {
+              children: DhikrAlertCatalog.dhikrTones.map((tone) {
                 final sel = s.dhikrToneId == tone.id;
                 return Column(
                   children: [
@@ -589,7 +589,7 @@ class _DhikrAlertsScreenState extends State<DhikrAlertsScreen>
                                   OverlayBridge.previewDhikrTone(tone.id),
                             ),
                     ),
-                    if (tone.id != AzanCatalog.dhikrTones.last.id)
+                    if (tone.id != DhikrAlertCatalog.dhikrTones.last.id)
                       const Divider(height: 1),
                   ],
                 );
@@ -897,9 +897,9 @@ class _LiveOverlayPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AzanCatalog.overlayStyles.firstWhere(
+    final style = DhikrAlertCatalog.overlayStyles.firstWhere(
       (s) => s.id == styleId,
-      orElse: () => AzanCatalog.overlayStyles.first,
+      orElse: () => DhikrAlertCatalog.overlayStyles.first,
     );
     final isLight = style.id == 'ivory';
     final border = Color(style.borderHex);
@@ -977,7 +977,7 @@ class _LiveOverlayPreview extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'نور القرآن والمؤذن • اسحب للإخفاء',
+                            'نور القرآن والسنة • اسحب للإخفاء',
                             style: TextStyle(
                               color: textColor.withValues(alpha: 0.68),
                               fontSize: 9.5,

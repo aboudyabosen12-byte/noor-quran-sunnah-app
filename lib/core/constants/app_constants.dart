@@ -1,10 +1,10 @@
-/// ثوابت تطبيق نور القرآن والمؤذن (الإصدار 7.1)
+/// ثوابت تطبيق نور القرآن والسنة (الإصدار 7.2)
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'نور القرآن والمؤذن';
-  static const String appTagline = 'مصحف المدينة الرسمي QCF4 بوضع التكبير الطولي وزخارف مذهّبة، مؤذن كامل، إذاعة القرآن، وذكر عائم دائم';
-  static const String appVersion = '7.1.0';
+  static const String appName = 'نور القرآن والسنة';
+  static const String appTagline = 'مصحف المدينة الرسمي QCF4 بفهرس كامل الشاشة، إذاعة القرآن، أذكار عائمة دائمة، أحاديث وتفاسير، مواقيت الصلاة والقبلة';
+  static const String appVersion = '7.2.0';
 
   // بيانات مطور التطبيق
   static const String developerName = 'عبده هانى';

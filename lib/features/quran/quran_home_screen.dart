@@ -11,7 +11,6 @@ import '../../models/surah_model.dart';
 import 'mushaf_page_reader_screen.dart';
 import 'quran_search_screen.dart';
 import 'tafsir_explorer_screen.dart';
-import 'widgets/mushaf_frame.dart';
 import 'widgets/reciter_picker_sheet.dart';
 
 /// فهرس المصحف الشريف المصمّم تماماً مثل فهرس المصحف المطبوع الحقيقي
@@ -271,20 +270,12 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
         ? Colors.white.withValues(alpha: 0.04)
         : frame.primary.withValues(alpha: 0.07);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-      child: MushafOrnateFrame(
-        frame: frame,
-        paper: paper,
-        juzTitle: 'فهرس السور',
-        surahTitle: 'المصحف الشريف',
-        pageNumber: widget.settings.lastMushafPage,
-        child: Column(
-          children: [
-            // حقل تصفية رقيق داخل الفهرس
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: TextField(
+    return Column(
+      children: [
+        // حقل تصفية رقيق بعرض الشاشة بالكامل
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+          child: TextField(
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _query = v),
                 style: TextStyle(color: paper.textColor, fontSize: 13),
@@ -546,12 +537,10 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 
-  /// فهرس الأجزاء الثلاثين بتصميم جدول المصحف المطبوع
+  /// فهرس الأجزاء الثلاثين بتصميم جدول المصحف المطبوع بعرض الشاشة بالكامل
   Widget _buildPrintedJuzIndex(
     MushafFrameStyle frame,
     MushafPaperStyle paper,
@@ -562,16 +551,8 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
         ? Colors.white.withValues(alpha: 0.04)
         : frame.primary.withValues(alpha: 0.07);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-      child: MushafOrnateFrame(
-        frame: frame,
-        paper: paper,
-        juzTitle: 'فهرس الأجزاء',
-        surahTitle: 'ثلاثون جزءاً',
-        pageNumber: widget.settings.lastMushafPage,
-        child: Column(
-          children: [
+    return Column(
+      children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               decoration: BoxDecoration(
@@ -739,9 +720,7 @@ class _QuranHomeScreenState extends State<QuranHomeScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 
   Widget _buildKhatmahTab(MushafFrameStyle frame, MushafPaperStyle paper) {

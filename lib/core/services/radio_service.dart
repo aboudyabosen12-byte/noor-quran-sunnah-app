@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'audio_service.dart';
-import 'azan_bridge.dart';
 
 class RadioStation {
   final String id;
@@ -45,7 +44,7 @@ class RadioStation {
 
 /// خدمة الراديو الإسلامي المباشر المصممة للعمل بكفاءة عالية على شبكة الجوال (3G/4G/5G)
 /// - تضم إذاعة القرآن الكريم من القاهرة (98.2 FM) + أكثر من 170 إذاعة موثّقة من MP3Quran
-/// - تتوقف تلقائياً لحظة بدء الأذان أو تشغيل تلاوة سورة
+/// - تتوقف تلقائياً لحظة تشغيل تلاوة سورة
 /// - إعادة اتصال تلقائية ذكية عند تقطّع شبكة الهاتف + مؤقت نوم مدمج
 class RadioService extends ChangeNotifier {
   RadioService._() {
@@ -67,18 +66,11 @@ class RadioService extends ChangeNotifier {
         _scheduleReconnect();
       }
     });
-    // إيقاف الراديو تلقائياً عند بدء الأذان
-    _azanSub = AzanBridge.instance.azanPlayingStream.listen((playing) {
-      if (playing && _isPlaying) {
-        stop();
-      }
-    });
   }
 
   static final RadioService instance = RadioService._();
 
   final AudioPlayer _player = AudioPlayer();
-  StreamSubscription<bool>? _azanSub;
   Timer? _sleepTimer;
   Timer? _reconnectTimer;
 
@@ -491,7 +483,6 @@ class RadioService extends ChangeNotifier {
 
   @override
   void dispose() {
-    _azanSub?.cancel();
     _sleepTimer?.cancel();
     _reconnectTimer?.cancel();
     _player.dispose();

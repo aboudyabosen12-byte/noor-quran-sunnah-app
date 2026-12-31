@@ -384,7 +384,7 @@ class _RadioScreenState extends State<RadioScreen> {
                 ),
 
               Text(
-                'عدد المحطات المتاحة: ${AppConstants.toArabicDigits(filtered.length)} • يتوقف الراديو تلقائياً لحظة الأذان',
+                'عدد المحطات المتاحة: ${AppConstants.toArabicDigits(filtered.length)} • بث مباشر لإذاعات القرآن الكريم',
                 style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 8),

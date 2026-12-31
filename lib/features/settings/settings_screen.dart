@@ -6,7 +6,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/mushaf_style.dart';
 import '../../core/widgets/developer_card.dart';
 import '../notifications/dhikr_alerts_screen.dart';
-import '../prayer/azan_settings_screen.dart';
 import '../prayer/islamic_calendar_screen.dart';
 import '../quran/widgets/mushaf_frame.dart';
 import '../quran/widgets/reciter_picker_sheet.dart';
@@ -55,35 +54,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               DeveloperCard(palette: s.palette),
               const SizedBox(height: 18),
 
-              // لوحة الإعدادات الرئيسية للمؤذن والأذكار العائمة والراديو
-              _Header('إعدادات المؤذن والأذكار العائمة والراديو'),
+              // لوحة إعدادات الأذكار العائمة والتقويم
+              _Header('إعدادات الأذكار العائمة والتنبيهات'),
               Card(
                 child: Column(
                   children: [
-                    ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: cs.primary.withValues(alpha: 0.14),
-                        foregroundColor: cs.primary,
-                        child: const Icon(Icons.mosque_rounded),
-                      ),
-                      title: const Text(
-                        'إعدادات المؤذن وتحميل أصوات المؤذنين',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      subtitle: Text(
-                        s.azanEnabled
-                            ? 'مفعّل • اختيار المؤذن، وضع كل صلاة، تنبيه قبل الأذان'
-                            : 'متوقف حالياً',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      trailing: const Icon(Icons.chevron_left_rounded),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => AzanSettingsScreen(settings: s),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1),
                     ListTile(
                       leading: CircleAvatar(
                         backgroundColor: cs.secondary.withValues(alpha: 0.18),

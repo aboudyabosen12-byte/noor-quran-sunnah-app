@@ -388,13 +388,13 @@ object DhikrAlertNotifier {
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_noor)
             .setColor(android.graphics.Color.parseColor("#0E6E54"))
-            .setContentTitle("۞ نور المؤذن • ذكّر قلبك بالله")
+            .setContentTitle("۞ نور القرآن • ذكّر قلبك بالله")
             .setContentText(dhikrText)
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .setBigContentTitle("۞ ذكّر قلبك بالله")
                     .bigText(dhikrText)
-                    .setSummaryText("نور القرآن والمؤذن")
+                    .setSummaryText("نور القرآن والسنة")
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(

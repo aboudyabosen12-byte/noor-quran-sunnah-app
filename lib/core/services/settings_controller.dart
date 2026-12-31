@@ -7,12 +7,9 @@ import '../../models/surah_model.dart';
 import '../constants/app_constants.dart';
 import '../theme/app_theme.dart';
 import '../theme/mushaf_style.dart';
-import 'azan_bridge.dart';
-import 'azan_catalog.dart';
 import 'notification_service.dart';
-import 'prayer_times_service.dart';
 
-/// وحدة التحكم المركزية في حالة وإعدادات التطبيق بالكامل (الإصدار 7.0)
+/// وحدة التحكم المركزية في حالة وإعدادات التطبيق بالكامل (الإصدار 7.2)
 class SettingsController extends ChangeNotifier {
   SharedPreferences? _prefs;
 
@@ -86,24 +83,6 @@ class SettingsController extends ChangeNotifier {
   String dhikrOverlayPosition = 'top';
   int dhikrOverlayDurationSec = 14;
   String dhikrOverlayFontSize = 'medium';
-
-  // محرك المؤذن الكامل وأصوات الأذان
-  bool azanEnabled = true;
-  String defaultMuezzinId = 'abdelbaset';
-  String fajrMuezzinId = 'fajr_makkah';
-  bool preAzanEnabled = true;
-  int preAzanMinutes = 10;
-  bool respectSilentMode = false;
-  bool fajrGradualVolume = true;
-  bool azanVibrate = true;
-  bool azanShowScreen = true;
-  Map<String, String> prayerAzanModes = {
-    'fajr': 'full',
-    'dhuhr': 'full',
-    'asr': 'full',
-    'maghrib': 'full',
-    'isha': 'full',
-  };
 
   // تتبّع الصلوات اليومية وسلسلة الالتزام (Streak)
   Set<String> prayedToday = {};
@@ -276,24 +255,6 @@ class SettingsController extends ChangeNotifier {
     dhikrOverlayDurationSec = (p.getInt('notif_overlay_duration_sec') ?? 14).clamp(6, 40);
     dhikrOverlayFontSize = p.getString('notif_overlay_font_size') ?? 'medium';
 
-    // المؤذن
-    azanEnabled = p.getBool('azan_enabled') ?? true;
-    defaultMuezzinId = p.getString('azan_default_muezzin') ?? 'abdelbaset';
-    fajrMuezzinId = p.getString('azan_fajr_muezzin') ?? 'fajr_makkah';
-    preAzanEnabled = p.getBool('azan_pre_enabled') ?? true;
-    preAzanMinutes = (p.getInt('azan_pre_minutes') ?? 10).clamp(5, 30);
-    respectSilentMode = p.getBool('azan_respect_silent') ?? false;
-    fajrGradualVolume = p.getBool('azan_fajr_gradual') ?? true;
-    azanVibrate = p.getBool('azan_vibrate') ?? true;
-    azanShowScreen = p.getBool('azan_show_screen') ?? true;
-    final rawModes = p.getString('azan_prayer_modes');
-    if (rawModes != null && rawModes.isNotEmpty) {
-      try {
-        final m = jsonDecode(rawModes) as Map<String, dynamic>;
-        prayerAzanModes = m.map((k, v) => MapEntry(k, v.toString()));
-      } catch (_) {}
-    }
-
     // تتبع الصلوات اليومية
     salahStreak = p.getInt('salah_streak') ?? 0;
     _salahDate = p.getString('salah_date') ?? todayKey;
@@ -321,7 +282,6 @@ class SettingsController extends ChangeNotifier {
 
     notifyListeners();
     await _syncNotifications();
-    await syncAzanSchedule();
   }
 
   String _todayKey() {
@@ -756,148 +716,6 @@ class SettingsController extends ChangeNotifier {
     );
   }
 
-  // --- إعدادات المؤذن الكامل وجدولة الصلوات ---
-  String modeForPrayer(String prayerKey) => prayerAzanModes[prayerKey] ?? 'full';
-
-  Future<void> updateAzanSettings({
-    bool? enabled,
-    String? muezzinId,
-    String? fajrVoiceId,
-    bool? preEnabled,
-    int? preMinutes,
-    bool? respectSilent,
-    bool? gradualFajr,
-    bool? vibrate,
-    bool? showScreen,
-    String? prayerKeyMode,
-    String? prayerModeValue,
-  }) async {
-    if (enabled != null) {
-      azanEnabled = enabled;
-      await _prefs?.setBool('azan_enabled', enabled);
-    }
-    if (muezzinId != null) {
-      defaultMuezzinId = muezzinId;
-      await _prefs?.setString('azan_default_muezzin', muezzinId);
-    }
-    if (fajrVoiceId != null) {
-      fajrMuezzinId = fajrVoiceId;
-      await _prefs?.setString('azan_fajr_muezzin', fajrVoiceId);
-    }
-    if (preEnabled != null) {
-      preAzanEnabled = preEnabled;
-      await _prefs?.setBool('azan_pre_enabled', preEnabled);
-    }
-    if (preMinutes != null) {
-      preAzanMinutes = preMinutes.clamp(5, 30);
-      await _prefs?.setInt('azan_pre_minutes', preAzanMinutes);
-    }
-    if (respectSilent != null) {
-      respectSilentMode = respectSilent;
-      await _prefs?.setBool('azan_respect_silent', respectSilent);
-    }
-    if (gradualFajr != null) {
-      fajrGradualVolume = gradualFajr;
-      await _prefs?.setBool('azan_fajr_gradual', gradualFajr);
-    }
-    if (vibrate != null) {
-      azanVibrate = vibrate;
-      await _prefs?.setBool('azan_vibrate', vibrate);
-    }
-    if (showScreen != null) {
-      azanShowScreen = showScreen;
-      await _prefs?.setBool('azan_show_screen', showScreen);
-    }
-    if (prayerKeyMode != null && prayerModeValue != null) {
-      prayerAzanModes = Map<String, String>.from(prayerAzanModes)
-        ..[prayerKeyMode] = prayerModeValue;
-      await _prefs?.setString('azan_prayer_modes', jsonEncode(prayerAzanModes));
-    }
-    notifyListeners();
-    await syncAzanSchedule();
-  }
-
-  Future<void> syncAzanSchedule() async {
-    final defaultVoice = AzanCatalog.byId(defaultMuezzinId);
-    final fajrVoice = AzanCatalog.byId(fajrMuezzinId);
-    final defaultCustomPath = defaultVoice.isBundled
-        ? null
-        : await AzanCatalog.localFilePathFor(defaultVoice.id);
-    final fajrCustomPath = fajrVoice.isBundled
-        ? null
-        : await AzanCatalog.localFilePathFor(fajrVoice.id);
-
-    final now = DateTime.now();
-    final alarms = <Map<String, dynamic>>[];
-
-    // نجدول صلوات اليوم واليومين القادمين لضمان عدم تفويت أي أذان أبداً
-    for (var dayOffset = 0; dayOffset < 3; dayOffset++) {
-      final date = DateTime(now.year, now.month, now.day + dayOffset);
-      final entries = PrayerTimesService.calculate(
-        date: date,
-        latitude: latitude,
-        longitude: longitude,
-        utcOffset: useDeviceTimezone ? null : utcOffsetHours,
-      );
-      for (final p in entries) {
-        if (p.key == 'sunrise') continue;
-        final mode = modeForPrayer(p.key);
-        if (mode == 'silent') continue;
-
-        final isFajr = p.key == 'fajr';
-        final voice = isFajr ? fajrVoice : defaultVoice;
-        final customPath = isFajr ? fajrCustomPath : defaultCustomPath;
-        final h12 = p.time.hour == 0
-            ? 12
-            : (p.time.hour > 12 ? p.time.hour - 12 : p.time.hour);
-        final suffix = p.time.hour >= 12 ? 'م' : 'ص';
-        final timeStr =
-            '${AppConstants.toArabicDigits(h12)}:${AppConstants.toArabicDigits(p.time.minute.toString().padLeft(2, '0'))} $suffix';
-
-        if (p.time.isAfter(now)) {
-          alarms.add({
-            'kind': 'azan',
-            'triggerMs': p.time.millisecondsSinceEpoch,
-            'prayerKey': p.key,
-            'prayerName': p.name,
-            'prayerTime': timeStr,
-            'cityName': cityName,
-            'muezzinName': voice.name,
-            'rawName': voice.rawName,
-            'customPath': customPath ?? '',
-            'mode': mode,
-          });
-        }
-
-        if (preAzanEnabled) {
-          final preTime = p.time.subtract(Duration(minutes: preAzanMinutes));
-          if (preTime.isAfter(now)) {
-            alarms.add({
-              'kind': 'pre_azan',
-              'triggerMs': preTime.millisecondsSinceEpoch,
-              'prayerKey': p.key,
-              'prayerName': p.name,
-              'prayerTime': timeStr,
-              'cityName': cityName,
-              'preMinutes': preAzanMinutes,
-            });
-          }
-        }
-      }
-    }
-
-    await AzanBridge.instance.scheduleAzans(
-      masterEnabled: azanEnabled,
-      defaultRaw: defaultVoice.rawName,
-      defaultMuezzinName: defaultVoice.name,
-      respectSilent: respectSilentMode,
-      fajrGradual: fajrGradualVolume,
-      vibrate: azanVibrate,
-      showScreen: azanShowScreen,
-      alarms: alarms,
-    );
-  }
-
   // --- تتبّع الصلوات اليومية وسلسلة الالتزام ---
   Future<void> togglePrayedToday(String prayerKey) async {
     final today = _todayKey();
@@ -935,14 +753,12 @@ class SettingsController extends ChangeNotifier {
     await _prefs?.setDouble('city_lng', lng);
     await _prefs?.setDouble('city_utc_offset', utcOffset);
     notifyListeners();
-    await syncAzanSchedule();
   }
 
   Future<void> setUseDeviceTimezone(bool value) async {
     useDeviceTimezone = value;
     await _prefs?.setBool('use_device_timezone', value);
     notifyListeners();
-    await syncAzanSchedule();
   }
 
   Future<void> setHijriAdjustDays(int days) async {

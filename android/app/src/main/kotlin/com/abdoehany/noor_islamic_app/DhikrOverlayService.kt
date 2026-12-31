@@ -248,7 +248,7 @@ class DhikrOverlayService : Service() {
             if (cairoFont != null) typeface = cairoFont
         })
         titleWrap.addView(TextView(this).apply {
-            text = "نور القرآن والمؤذن • اسحب للإخفاء"
+            text = "نور القرآن والسنة • اسحب للإخفاء"
             textSize = 9.5f
             setTextColor(theme.mutedColor)
             if (cairoFont != null) typeface = cairoFont

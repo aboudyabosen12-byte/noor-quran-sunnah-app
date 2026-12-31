@@ -6,8 +6,8 @@ import '../../core/services/radio_service.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/widgets/dhikr_overlay_banner.dart';
 import '../adhkar/adhkar_home_screen.dart';
+import '../hadith/hadith_home_screen.dart';
 import '../home/home_screen.dart';
-import '../prayer/prayer_times_screen.dart';
 import '../quran/quran_home_screen.dart';
 import '../radio/radio_screen.dart';
 
@@ -44,7 +44,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (widget.settings.notificationsEnabled) {
         widget.settings.syncNotifications();
       }
-      widget.settings.syncAzanSchedule();
     }
   }
 
@@ -56,7 +55,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
       await widget.settings.syncNotifications();
     }
-    await widget.settings.syncAzanSchedule();
   }
 
   void _setTab(int i) => setState(() => _index = i.clamp(0, 4));
@@ -67,10 +65,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final cs = Theme.of(context).colorScheme;
     final pages = [
       HomeScreen(settings: s, onNavigateTab: _setTab),
-      PrayerTimesScreen(settings: s),
-      RadioScreen(settings: s),
       QuranHomeScreen(settings: s),
+      HadithHomeScreen(settings: s),
       AdhkarHomeScreen(settings: s),
+      RadioScreen(settings: s),
     ];
 
     return DhikrOverlayHost(
@@ -96,7 +94,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   return const SizedBox.shrink();
                 }
 
-                if (showRadio && radio.currentStation != null && _index != 2) {
+                if (showRadio && radio.currentStation != null && _index != 4) {
                   final st = radio.currentStation!;
                   return Container(
                     padding: const EdgeInsets.symmetric(
@@ -110,7 +108,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                     ),
                     child: InkWell(
-                      onTap: () => _setTab(2),
+                      onTap: () => _setTab(4),
                       child: Row(
                         children: [
                           IconButton(
@@ -266,24 +264,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   label: 'الرئيسية',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.mosque_outlined),
-                  selectedIcon: Icon(Icons.mosque_rounded),
-                  label: 'المؤذن',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.radio_outlined),
-                  selectedIcon: Icon(Icons.radio_rounded),
-                  label: 'الراديو',
-                ),
-                NavigationDestination(
                   icon: Icon(Icons.menu_book_outlined),
                   selectedIcon: Icon(Icons.menu_book_rounded),
                   label: 'المصحف',
                 ),
                 NavigationDestination(
+                  icon: Icon(Icons.library_books_outlined),
+                  selectedIcon: Icon(Icons.library_books_rounded),
+                  label: 'الأحاديث',
+                ),
+                NavigationDestination(
                   icon: Icon(Icons.auto_awesome_outlined),
                   selectedIcon: Icon(Icons.auto_awesome_rounded),
                   label: 'الأذكار',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.radio_outlined),
+                  selectedIcon: Icon(Icons.radio_rounded),
+                  label: 'الراديو',
                 ),
               ],
             ),

@@ -30,17 +30,10 @@ class MushafPrintedIndexSheet extends StatefulWidget {
     required int currentPage,
     required ValueChanged<int> onSelectPage,
   }) {
-    final paper = settings.activeMushafPaper;
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: paper.background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.90,
-        child: MushafPrintedIndexSheet(
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => MushafPrintedIndexSheet(
           settings: settings,
           allSurahs: allSurahs,
           currentPage: currentPage,
@@ -161,34 +154,32 @@ class _MushafPrintedIndexSheetState extends State<MushafPrintedIndexSheet>
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Container(
-        decoration: BoxDecoration(
-          color: paper.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: SafeArea(
-          top: false,
+      child: Scaffold(
+        backgroundColor: paper.background,
+        body: SafeArea(
           child: Column(
             children: [
-              // مقبض السحب العلوي
+              // عنوان الفهرس المطبوع المزخرف بعرض الشاشة بالكامل + زر الرجوع
               Container(
-                width: 46,
-                height: 4.5,
-                margin: const EdgeInsets.only(top: 10, bottom: 6),
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
                 decoration: BoxDecoration(
-                  color: frame.primary.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(4),
+                  color: paper.background,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: frame.goldTrim.withValues(alpha: 0.45),
+                      width: 1,
+                    ),
+                  ),
                 ),
-              ),
-              // عنوان الفهرس المطبوع المزخرف + زر الإغلاق
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                 child: Row(
                   children: [
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'إغلاق',
-                      icon: Icon(Icons.close_rounded, color: paper.textColor),
+                      tooltip: 'رجوع للمصحف',
+                      icon: Icon(
+                        Icons.arrow_forward_rounded,
+                        color: paper.textColor,
+                      ),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     Expanded(
@@ -199,13 +190,13 @@ class _MushafPrintedIndexSheetState extends State<MushafPrintedIndexSheet>
                         height: 36,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                   ],
                 ),
               ),
               // شريط الانتقال المباشر برقم الصفحة بأسلوب المصحف
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
                 child: Row(
                   children: [
                     Expanded(
@@ -306,48 +297,50 @@ class _MushafPrintedIndexSheetState extends State<MushafPrintedIndexSheet>
                   Tab(text: 'الأَحْزَاب (٦٠)'),
                 ],
               ),
-              // محتوى الجدول داخل إطار المصحف الإسلامي المسنن
+              // جدول الفهرس المطبوع بملء عرض وارتفاع الشاشة بالكامل
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-                  child: MushafOrnateFrame(
-                    frame: frame,
-                    paper: paper,
-                    juzTitle: 'فِهْرِسُ الْمُصْحَفِ',
-                    surahTitle: 'طبعة المدينة المنورة',
-                    pageNumber: widget.currentPage,
-                    child: TabBarView(
-                      controller: _tabs,
-                      children: [
-                        _buildSurahTable(
-                          frame,
-                          paper,
-                          headerBg,
-                          altBg,
-                          highlightBg,
-                          lineColor,
-                          accentInk,
-                        ),
-                        _buildJuzTable(
-                          frame,
-                          paper,
-                          headerBg,
-                          altBg,
-                          highlightBg,
-                          lineColor,
-                          accentInk,
-                        ),
-                        _buildHizbTable(
-                          frame,
-                          paper,
-                          headerBg,
-                          altBg,
-                          highlightBg,
-                          lineColor,
-                          accentInk,
-                        ),
-                      ],
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: paper.background,
+                    border: Border(
+                      top: BorderSide(
+                        color: frame.goldTrim.withValues(alpha: 0.6),
+                        width: 1.2,
+                      ),
                     ),
+                  ),
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [
+                      _buildSurahTable(
+                        frame,
+                        paper,
+                        headerBg,
+                        altBg,
+                        highlightBg,
+                        lineColor,
+                        accentInk,
+                      ),
+                      _buildJuzTable(
+                        frame,
+                        paper,
+                        headerBg,
+                        altBg,
+                        highlightBg,
+                        lineColor,
+                        accentInk,
+                      ),
+                      _buildHizbTable(
+                        frame,
+                        paper,
+                        headerBg,
+                        altBg,
+                        highlightBg,
+                        lineColor,
+                        accentInk,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -371,7 +364,7 @@ class _MushafPrintedIndexSheetState extends State<MushafPrintedIndexSheet>
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 5),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 5),
           child: TextField(
             controller: _filterCtrl,
             onChanged: (v) => setState(() => _query = v),
@@ -936,11 +929,13 @@ class _RuledHeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 36,
+      height: 40,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-        border: Border.all(color: borderColor, width: 1),
+        border: Border(
+          top: BorderSide(color: borderColor, width: 0.8),
+          bottom: BorderSide(color: borderColor, width: 1.0),
+        ),
       ),
       child: Row(
         children: [

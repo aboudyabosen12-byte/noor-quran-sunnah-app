@@ -2,13 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/services/azan_bridge.dart';
-import '../../core/services/azan_catalog.dart';
 import '../../core/services/hijri_date_service.dart';
 import '../../core/services/prayer_times_service.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/widgets/islamic_card.dart';
-import 'azan_settings_screen.dart';
 import 'islamic_calendar_screen.dart';
 
 class PrayerTimesScreen extends StatefulWidget {
@@ -154,7 +151,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المؤذن ومواقيت الصلاة'),
+        title: const Text('مواقيت الصلاة والقبلة'),
         actions: [
           IconButton(
             tooltip: 'التقويم الهجري الشهري',
@@ -162,15 +159,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => IslamicCalendarScreen(settings: s),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'إعدادات المؤذن وأصوات الأذان',
-            icon: const Icon(Icons.tune_rounded),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => AzanSettingsScreen(settings: s),
               ),
             ),
           ),
@@ -271,35 +259,21 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           ),
           const SizedBox(height: 12),
 
-          // أزرار الوصول السريع لإعدادات المؤذن والتقويم الشهري
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AzanSettingsScreen(settings: s),
-                    ),
-                  ),
-                  icon: const Icon(Icons.record_voice_over_rounded, size: 18),
-                  label: const Text('إعدادات المؤذن',
-                      style: TextStyle(fontSize: 13)),
+          // زر الوصول السريع للتقويم الشهري الهجري والميلادي
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => IslamicCalendarScreen(settings: s),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => IslamicCalendarScreen(settings: s),
-                    ),
-                  ),
-                  icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                  label: const Text('التقويم الشهري',
-                      style: TextStyle(fontSize: 13)),
-                ),
+              icon: const Icon(Icons.calendar_month_rounded, size: 18),
+              label: const Text(
+                'التقويم الهجري والميلادي الشهري',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -586,7 +560,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           ),
           const SizedBox(height: 14),
 
-          // جدول الصلوات الخمس + الشروق مع تتبع الصلاة واختبار الأذان
+          // جدول الصلوات الخمس + الشروق مع تتبع الصلاة
           ...times.map((p) {
             final isNext = p.key == nextInfo.next.key;
             final isObligatory = p.key != 'sunrise';
@@ -653,29 +627,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                           ),
                         ),
                       if (isObligatory) ...[
-                        IconButton(
-                          tooltip: 'اختبر أذان ${p.name}',
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            Icons.volume_up_rounded,
-                            color: cs.primary,
-                            size: 21,
-                          ),
-                          onPressed: () {
-                            final voice = AzanCatalog.byId(
-                              p.key == 'fajr'
-                                  ? s.fajrMuezzinId
-                                  : s.defaultMuezzinId,
-                            );
-                            AzanBridge.instance.previewAzan(
-                              rawName: voice.rawName,
-                              muezzinName: voice.name,
-                              prayerName: p.name,
-                              prayerKey: p.key,
-                              openScreen: true,
-                            );
-                          },
-                        ),
                         IconButton(
                           tooltip: isPrayed ? 'تمت الصلاة' : 'تحديد كـ تم أداؤها',
                           visualDensity: VisualDensity.compact,
