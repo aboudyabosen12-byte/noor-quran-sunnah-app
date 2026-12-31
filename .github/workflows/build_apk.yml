@@ -65,31 +65,31 @@ jobs:
         run: |
           ls -lh build/app/outputs/flutter-apk/app-release.apk
           ls -lh build/app/outputs/bundle/release/app-release.aab
-          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-sunnah-v6.2.0.apk
-          cp build/app/outputs/bundle/release/app-release.aab noor-quran-sunnah-v6.2.0.aab
+          cp build/app/outputs/flutter-apk/app-release.apk noor-quran-muezzin-v7.1.0.apk
+          cp build/app/outputs/bundle/release/app-release.aab noor-quran-muezzin-v7.1.0.aab
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v6.2.0-apk
-          path: noor-quran-sunnah-v6.2.0.apk
+          name: noor-quran-muezzin-v7.1.0-apk
+          path: noor-quran-muezzin-v7.1.0.apk
           retention-days: 90
 
       - name: Upload AAB Artifact (Play Store)
         uses: actions/upload-artifact@v4
         with:
-          name: noor-quran-sunnah-v6.2.0-aab
-          path: noor-quran-sunnah-v6.2.0.aab
+          name: noor-quran-muezzin-v7.1.0-aab
+          path: noor-quran-muezzin-v7.1.0.aab
           retention-days: 90
 
       - name: Publish Direct Download Release (APK + AAB)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete v6.2.0 --yes 2>/dev/null || true
-          git tag -f v6.2.0
-          git push -f origin v6.2.0
-          gh release create v6.2.0 noor-quran-sunnah-v6.2.0.apk noor-quran-sunnah-v6.2.0.aab \
-            --title "نور القرآن والسنة v6.2.0 - مصحف QCF4 فقط + تكبير حقيقي بالعرض الطولي + أيقونات متكيفة + ذكر عائم دائم + زخارف مذهّبة" \
-            --notes "الإصدار 6.2.0 (حالة التوقيع: ${SIGNING_MODE}): (1) تثبيت خط مصحف المدينة الرسمي QCF4 (مجمع الملك فهد ١٤٤١ هـ) فقط وحذف خيارات عثماني كلاسيكي ونسخ أميري، (2) إصلاح جذري لتكبير خط المصحف والتحول التلقائي للعرض الطولي فوق مقاس ٢٢ مع تدفق طبيعي واضح بدون أي تصغير + أزرار A-/A+ ومؤشر مباشر داخل القارئ والإعدادات، (3) تقليب أخف وأسرع بكثير عبر دمج كلمات QCF4 المتجاورة لنفس الآية لتقليل العناصر ٦× وتحسين فيزياء السحب والتحميل المسبق لـ ٣ صفحات قبل وبعد، (4) أيقونات تطبيق متكيفة (Adaptive Icons) لجميع مقاسات الشاشات + أيقونة إشعار بيضاء أحادية اللون + شاشة بداية زمردية متناسقة، (5) تشغيل تلقائي دائم للذكر العائم وإعادة جدولته تلقائياً عند العودة للتطبيق أو فتح الشاشة أو مسح التطبيق من الحديثة، (6) ترقية ألوان المصحف السبع والزخارف الإسلامية المذهّبة (تدرجات معدنية، شمسات زوايا متعددة الطبقات، تيجان منتصف، ووردات آيات بإضاءة دافئة)، (7) نسختان: APK للتثبيت المباشر و AAB لمتجر Google Play. تطوير عبده هانى (01003454792)." \
+          gh release delete v7.1.0 --yes 2>/dev/null || true
+          git tag -f v7.1.0
+          git push -f origin v7.1.0
+          gh release create v7.1.0 noor-quran-muezzin-v7.1.0.apk noor-quran-muezzin-v7.1.0.aab \
+            --title "نور القرآن والمؤذن v7.1.0 - مصحف QCF4 مكبّر + تقليب فائق الخفة + أيقونات متكيفة + ذكر عائم دائم + زخارف مذهّبة" \
+            --notes "الإصدار 7.1.0 (حالة التوقيع: ${SIGNING_MODE}): يجمع كل مزايا الإصدار 7.0 (المؤذن الكامل، ١٧٨+ إذاعة قرآن، بطاقة الأذكار المطورة بـ ٤ ثيمات ونغمات، التقويم الهجري والميلادي التفاعلي، متابعة الصلوات والقبلة) مع جميع التحديثات الجديدة: (1) تثبيت خط مصحف المدينة الرسمي QCF4 (مجمع الملك فهد ١٤٤١ هـ) فقط وحذف خيارات عثماني كلاسيكي ونسخ أميري، (2) إصلاح جذري لتكبير خط المصحف والتحول التلقائي للعرض الطولي المستمر فوق مقاس ٢٢ مع تدفق طبيعي واضح بدون أي تصغير + أزرار A-/A+ ومؤشر مباشر، (3) تقليب أخف وأسرع بكثير عبر دمج كلمات QCF4 المتجاورة لنفس الآية لتقليل العناصر ٦× وتحسين فيزياء السحب والتحميل المسبق لـ ٣ صفحات قبل وبعد، (4) أيقونات تطبيق متكيفة (Adaptive Icons) لجميع مقاسات الشاشات + أيقونة إشعار بيضاء أحادية اللون + شاشة بداية زمردية متناسقة، (5) تشغيل تلقائي دائم للذكر العائم وإعادة جدولته تلقائياً عند العودة للتطبيق أو فتح الشاشة أو مسح التطبيق من الحديثة، (6) ترقية ألوان المصحف السبع والزخارف الإسلامية المذهّبة، (7) نسختان: APK للتثبيت المباشر و AAB لمتجر Google Play. تطوير عبده هانى (01003454792)." \
             --latest

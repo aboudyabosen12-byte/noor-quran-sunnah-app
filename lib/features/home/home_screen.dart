@@ -11,7 +11,11 @@ import '../../data/bundled_hadith_data.dart';
 import '../adhkar/adhkar_home_screen.dart';
 import '../adhkar/asma_allah_screen.dart';
 import '../hadith/hadith_detail_screen.dart';
+import '../hadith/hadith_home_screen.dart';
+import '../misbaha/misbaha_screen.dart';
 import '../notifications/dhikr_alerts_screen.dart';
+import '../prayer/azan_settings_screen.dart';
+import '../prayer/islamic_calendar_screen.dart';
 import '../prayer/prayer_times_screen.dart';
 import '../quran/mushaf_page_reader_screen.dart';
 import '../quran/quran_search_screen.dart';
@@ -398,6 +402,46 @@ class HomeScreen extends StatelessWidget {
             childAspectRatio: 1.28,
             children: [
               _QuickSectionCard(
+                title: 'المؤذن والمواقيت',
+                subtitle: nextPrayer.next.name,
+                icon: Icons.mosque_rounded,
+                color: cs.primary,
+                onTap: () => onNavigateTab(1),
+              ),
+              _QuickSectionCard(
+                title: 'إعدادات المؤذن',
+                subtitle: '١٠ أصوات أوفلاين وتحميل',
+                icon: Icons.record_voice_over_rounded,
+                color: const Color(0xFF8C6A24),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AzanSettingsScreen(settings: settings),
+                    ),
+                  );
+                },
+              ),
+              _QuickSectionCard(
+                title: 'الإذاعة المباشرة',
+                subtitle: 'القاهرة 98.2 • ١٧٠+ إذاعة',
+                icon: Icons.radio_rounded,
+                color: const Color(0xFF1E5F53),
+                onTap: () => onNavigateTab(2),
+              ),
+              _QuickSectionCard(
+                title: 'التقويم الشهري',
+                subtitle: hijri.monthName,
+                icon: Icons.calendar_month_rounded,
+                color: const Color(0xFF28527A),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => IslamicCalendarScreen(settings: settings),
+                    ),
+                  );
+                },
+              ),
+              _QuickSectionCard(
                 title: 'المصحف الشريف',
                 subtitle: 'مصحف المدينة QCF4 أوفلاين',
                 icon: Icons.menu_book_rounded,
@@ -408,7 +452,7 @@ class HomeScreen extends StatelessWidget {
                 title: 'تفسير القرآن',
                 subtitle: '٧ تفاسير عربية معتمدة',
                 icon: Icons.auto_stories_rounded,
-                color: const Color(0xFF8C6A24),
+                color: const Color(0xFF7A4E2D),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -426,14 +470,20 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'معاني الكلمات و٩ دواوين',
                 icon: Icons.library_books_rounded,
                 color: const Color(0xFF1E5F53),
-                onTap: () => onNavigateTab(2),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => HadithHomeScreen(settings: settings),
+                    ),
+                  );
+                },
               ),
               _QuickSectionCard(
                 title: 'الأذكار والأدعية',
                 subtitle: '١٤ قسماً • ١٠٥+ ذكراً كاملاً',
                 icon: Icons.wb_twilight_rounded,
                 color: const Color(0xFF7A4E2D),
-                onTap: () => onNavigateTab(3),
+                onTap: () => onNavigateTab(4),
               ),
               _QuickSectionCard(
                 title: 'المسبحة الذكية',
@@ -441,17 +491,10 @@ class HomeScreen extends StatelessWidget {
                     '٣٨+ تسبيحاً • اليوم ${AppConstants.toArabicDigits(settings.todayTotal)}',
                 icon: Icons.toll_rounded,
                 color: cs.primary,
-                onTap: () => onNavigateTab(4),
-              ),
-              _QuickSectionCard(
-                title: 'مواقيت الصلاة',
-                subtitle: nextPrayer.next.name,
-                icon: Icons.access_time_filled_rounded,
-                color: const Color(0xFF28527A),
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => PrayerTimesScreen(settings: settings),
+                      builder: (_) => MisbahaScreen(settings: settings),
                     ),
                   );
                 },

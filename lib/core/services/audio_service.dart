@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import '../constants/app_constants.dart';
 import 'islamic_api_service.dart';
+import 'radio_service.dart';
 
 /// مشغل التلاوات الصوتية المركزي (يدعم 215+ قارئاً كاملاً من MP3Quran بروابط HTTP 200 موثوقة)
 class QuranAudioService extends ChangeNotifier {
@@ -123,6 +124,9 @@ class QuranAudioService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      if (RadioService.instance.isPlaying || RadioService.instance.isBuffering) {
+        await RadioService.instance.stop();
+      }
       final url = reciter.surahUrl(_currentSurah!);
       await _player.stop();
       await _player.play(UrlSource(url, mimeType: 'audio/mpeg'));

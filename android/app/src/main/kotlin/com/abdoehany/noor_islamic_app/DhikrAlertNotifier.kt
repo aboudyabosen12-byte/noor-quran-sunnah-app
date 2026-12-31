@@ -7,7 +7,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.VibrationEffect
@@ -20,12 +22,11 @@ import kotlin.math.max
 import kotlin.random.Random
 
 /**
- * المنسّق المركزي لإشعارات وتنبيهات الذكر في التطبيق (الإصدار 6.1):
- * - إذا كان الهاتف مقفولاً أو الشاشة مطفأة: يوقظ الشاشة ويعرض بطاقة الذكر الفاخرة على شاشة القفل
- *   عبر fullScreenIntent + DhikrLockScreenActivity (مع إشعار عام مرئي على شاشة القفل كطبقة ثانية)
- * - إذا كان الهاتف مفتوحاً: يعرض بطاقة الذكر العائمة فوق التطبيقات (DhikrOverlayService)
- *   مع ارتداد آمن لإشعار عام عالي الأولوية إذا رفض أندرويد 12+ تشغيل الخدمة من الخلفية
- * - يمنع التكرار بين المنبّه الدقيق والخدمة الصامتة واختبارات التأجيل عبر طوابع زمنية مشتركة
+ * المنسّق المركزي لإشعارات وتنبيهات الذكر في التطبيق (الإصدار 7.0):
+ * - يدعم نغمات مخصصة مدمجة (نسمة إيمانية، رنين الفجر، قطرة سكينة، وتر هادئ، نغمة النظام، صامت)
+ * - يدعم الظهور المزدوج: بطاقة عائمة احترافية فوق التطبيقات + إشعار مرئي في شريط الإشعارات معاً
+ * - يدعم 4 ثيمات للبطاقة العائمة، 3 مواقع على الشاشة، مدة العرض، وحجم الخط
+ * - يمنع التكرار بين المنبّه الدقيق والخدمة الصامتة واختبارات التأجيل
  */
 object DhikrAlertNotifier {
 
@@ -33,6 +34,13 @@ object DhikrAlertNotifier {
     const val KEY_ENABLED = "enabled"
     const val KEY_KEEP_ALIVE = "keep_alive"
     const val KEY_LOCK_SCREEN_ENABLED = "lock_screen_enabled"
+    const val KEY_ALSO_SHOW_NOTIFICATION = "also_show_notification"
+    const val KEY_TONE_ID = "tone_id" // breeze, fajr, serenity, soft, system, none
+    const val KEY_OVERLAY_STYLE = "overlay_style" // emerald, obsidian, ivory, midnight
+    const val KEY_OVERLAY_POSITION = "overlay_position" // top, center, bottom
+    const val KEY_OVERLAY_DURATION_SEC = "overlay_duration_sec"
+    const val KEY_OVERLAY_FONT_SIZE = "overlay_font_size"
+    const val KEY_OVERLAY_TASBIH_COUNT = "overlay_tasbih_count"
     const val KEY_INTERVAL = "interval"
     const val KEY_QUIET_ENABLED = "quiet_enabled"
     const val KEY_QUIET_START = "quiet_start"
@@ -43,8 +51,9 @@ object DhikrAlertNotifier {
     const val KEY_LAST_SHOWN_MS = "last_shown_ms"
     const val KEY_LAST_TEST_MS = "last_test_ms"
 
-    private const val CHANNEL_PREFIX = "noor_dhikr_alert_"
+    private const val CHANNEL_PREFIX = "noor_dhikr_v7_"
     private const val LOCK_NOTIF_ID = 7730
+    private var previewPlayer: MediaPlayer? = null
 
     fun areNotificationsEnabled(context: Context): Boolean {
         return runCatching {
@@ -55,9 +64,7 @@ object DhikrAlertNotifier {
     fun isScreenLockedOrOff(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        val screenOff = !pm.isInteractive
-        val locked = km.isKeyguardLocked
-        return screenOff || locked
+        return !pm.isInteractive || km.isKeyguardLocked
     }
 
     fun canUseFullScreenIntent(context: Context): Boolean {
@@ -68,36 +75,90 @@ object DhikrAlertNotifier {
         return true
     }
 
-    private fun channelIdFor(sound: Boolean, vibrate: Boolean): String =
-        "${CHANNEL_PREFIX}${if (sound) "s" else "n"}${if (vibrate) "v" else "n"}"
+    fun resolveToneUri(context: Context, toneId: String): Uri? {
+        return when (toneId) {
+            "none" -> null
+            "system" -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            "fajr" -> Uri.parse("android.resource://${context.packageName}/${R.raw.dhikr_tone_fajr}")
+            "serenity" -> Uri.parse("android.resource://${context.packageName}/${R.raw.dhikr_tone_serenity}")
+            "soft" -> Uri.parse("android.resource://${context.packageName}/${R.raw.dhikr_tone_soft}")
+            else -> Uri.parse("android.resource://${context.packageName}/${R.raw.dhikr_tone_breeze}")
+        }
+    }
 
-    private fun ensureChannel(context: Context, sound: Boolean, vibrate: Boolean): String {
-        val channelId = channelIdFor(sound, vibrate)
+    fun toneLabel(toneId: String): String = when (toneId) {
+        "breeze" -> "نسمة إيمانية"
+        "fajr" -> "رنين الفجر"
+        "serenity" -> "قطرة سكينة"
+        "soft" -> "وتر هادئ"
+        "system" -> "نغمة النظام"
+        else -> "صامت"
+    }
+
+    fun previewTone(context: Context, toneId: String) {
+        runCatching {
+            previewPlayer?.stop()
+            previewPlayer?.release()
+        }
+        previewPlayer = null
+        val uri = resolveToneUri(context, toneId) ?: return
+        runCatching {
+            if (toneId == "system") {
+                RingtoneManager.getRingtone(context, uri)?.play()
+                return
+            }
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(context, uri)
+                setOnCompletionListener {
+                    it.release()
+                    if (previewPlayer === it) previewPlayer = null
+                }
+                prepare()
+                start()
+            }
+            previewPlayer = mp
+        }
+    }
+
+    private fun channelIdFor(sound: Boolean, vibrate: Boolean, toneId: String): String {
+        val effTone = if (!sound || toneId == "none") "none" else toneId
+        return "${CHANNEL_PREFIX}${effTone}_${if (vibrate) "v" else "n"}"
+    }
+
+    private fun ensureChannel(
+        context: Context,
+        sound: Boolean,
+        vibrate: Boolean,
+        toneId: String
+    ): String {
+        val channelId = channelIdFor(sound, vibrate, toneId)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (nm.getNotificationChannel(channelId) == null) {
-                val label = when {
-                    sound && vibrate -> "تنبيهات الأذكار (صوت + اهتزاز + شاشة القفل)"
-                    sound -> "تنبيهات الأذكار (صوت + شاشة القفل)"
-                    vibrate -> "تنبيهات الأذكار (اهتزاز + شاشة القفل)"
-                    else -> "تنبيهات الأذكار (صامتة على الشاشة)"
-                }
+                val effTone = if (!sound || toneId == "none") "none" else toneId
+                val label = "تنبيهات الأذكار (${toneLabel(effTone)}${if (vibrate) " + اهتزاز" else ""})"
                 val ch = NotificationChannel(
                     channelId,
                     label,
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "تنبيهات دورية لإظهار الأذكار على شاشة القفل وفوق التطبيقات"
+                    description = "إشعارات الأذكار اليومية بنغمة مخصصة على الشاشة وشاشة القفل"
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     enableVibration(vibrate)
                     setBypassDnd(false)
                     if (vibrate) {
-                        vibrationPattern = longArrayOf(0, 180, 110, 180)
+                        vibrationPattern = longArrayOf(0, 140, 90, 140)
                     }
-                    if (sound) {
-                        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    val uri = if (effTone == "none") null else resolveToneUri(context, effTone)
+                    if (uri != null) {
                         setSound(
-                            soundUri,
+                            uri,
                             AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -113,10 +174,15 @@ object DhikrAlertNotifier {
         return channelId
     }
 
-    fun playSoftFeedback(context: Context, sound: Boolean, vibrate: Boolean) {
+    fun playSoftFeedback(
+        context: Context,
+        sound: Boolean,
+        vibrate: Boolean,
+        toneId: String = "breeze"
+    ) {
         if (vibrate) {
             runCatching {
-                val pattern = longArrayOf(0, 150, 90, 150)
+                val pattern = longArrayOf(0, 130, 80, 130)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
                     vm.defaultVibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
@@ -132,12 +198,8 @@ object DhikrAlertNotifier {
                 }
             }
         }
-        if (sound) {
-            runCatching {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val ringtone = RingtoneManager.getRingtone(context, uri)
-                ringtone?.play()
-            }
+        if (sound && toneId != "none") {
+            previewTone(context, toneId)
         }
     }
 
@@ -146,11 +208,6 @@ object DhikrAlertNotifier {
         return pool[Random.nextInt(pool.size)]
     }
 
-    /**
-     * إرسال تنبيه الذكر بالطريقة الأنسب حسب حالة الهاتف (مقفول أم مفتوح)
-     * @param isTest إذا كان true يتجاوز ساعات الهدوء، مع منع التكرار خلال 3.5 ثانية
-     * @param forceLockScreen إذا كان true يعرض بطاقة شاشة القفل حتى لو كانت الشاشة مفتوحة
-     */
     fun dispatch(
         context: Context,
         dhikrText: String? = null,
@@ -161,24 +218,22 @@ object DhikrAlertNotifier {
         val now = System.currentTimeMillis()
         if (isTest) {
             val lastTest = prefs.getLong(KEY_LAST_TEST_MS, 0L)
-            if (lastTest > 0L && now - lastTest < 3_500L) {
-                return
-            }
+            if (lastTest > 0L && now - lastTest < 3_000L) return
             prefs.edit().putLong(KEY_LAST_TEST_MS, now).apply()
         } else {
             if (!prefs.getBoolean(KEY_ENABLED, true)) return
             val intervalMinutes = prefs.getInt(KEY_INTERVAL, 15).coerceIn(1, 240)
             val lastShown = prefs.getLong(KEY_LAST_SHOWN_MS, 0L)
             val cooldownMs = max(25_000L, (intervalMinutes * 60_000L * 0.65).toLong())
-            if (lastShown > 0L && now - lastShown < cooldownMs) {
-                return
-            }
+            if (lastShown > 0L && now - lastShown < cooldownMs) return
         }
 
         val text = dhikrText ?: pickRandomDhikr(context)
         val sound = prefs.getBoolean(KEY_SOUND, true)
         val vibrate = prefs.getBoolean(KEY_VIBRATE, true)
+        val toneId = prefs.getString(KEY_TONE_ID, "breeze") ?: "breeze"
         val lockEnabled = prefs.getBoolean(KEY_LOCK_SCREEN_ENABLED, true)
+        val alsoNotify = prefs.getBoolean(KEY_ALSO_SHOW_NOTIFICATION, true)
 
         prefs.edit().putLong(KEY_LAST_SHOWN_MS, now).apply()
 
@@ -194,17 +249,45 @@ object DhikrAlertNotifier {
         val shouldShowLockCard = forceLockScreen || (lockEnabled && isScreenLockedOrOff(context))
 
         if (shouldShowLockCard) {
-            showOnLockScreen(context, text, sound, vibrate)
+            showOnLockScreen(context, text, sound, vibrate, toneId)
         } else {
             val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
             if (canOverlay) {
-                val started = launchOverlay(context, text, playFeedback = true)
-                // ارتداد مضمون إلى إشعار عالي الأولوية إذا رفض أندرويد تشغيل الخدمة من الخلفية
-                if (!started) {
-                    postPublicNotification(context, text, sound, vibrate, withFullScreenIntent = false)
+                // إذا كان المستخدم مفعّلاً "الظهور في شريط الإشعارات أيضاً": نعرض الاثنين معاً (الصوت عبر الإشعار لتفادي التكرار)
+                if (alsoNotify) {
+                    postPublicNotification(
+                        context = context,
+                        dhikrText = text,
+                        sound = sound,
+                        vibrate = vibrate,
+                        toneId = toneId,
+                        withFullScreenIntent = false
+                    )
+                }
+                val started = launchOverlay(
+                    context = context,
+                    text = text,
+                    playFeedback = !alsoNotify || !areNotificationsEnabled(context)
+                )
+                if (!started && !alsoNotify) {
+                    postPublicNotification(
+                        context = context,
+                        dhikrText = text,
+                        sound = sound,
+                        vibrate = vibrate,
+                        toneId = toneId,
+                        withFullScreenIntent = false
+                    )
                 }
             } else {
-                postPublicNotification(context, text, sound, vibrate, withFullScreenIntent = false)
+                postPublicNotification(
+                    context = context,
+                    dhikrText = text,
+                    sound = sound,
+                    vibrate = vibrate,
+                    toneId = toneId,
+                    withFullScreenIntent = false
+                )
             }
         }
     }
@@ -213,9 +296,17 @@ object DhikrAlertNotifier {
         context: Context,
         dhikrText: String,
         sound: Boolean,
-        vibrate: Boolean
+        vibrate: Boolean,
+        toneId: String = "breeze"
     ) {
-        postPublicNotification(context, dhikrText, sound, vibrate, withFullScreenIntent = true)
+        postPublicNotification(
+            context = context,
+            dhikrText = dhikrText,
+            sound = sound,
+            vibrate = vibrate,
+            toneId = toneId,
+            withFullScreenIntent = true
+        )
 
         val canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
         if (canOverlay || canUseFullScreenIntent(context)) {
@@ -247,9 +338,10 @@ object DhikrAlertNotifier {
         dhikrText: String,
         sound: Boolean,
         vibrate: Boolean,
+        toneId: String = "breeze",
         withFullScreenIntent: Boolean
     ) {
-        val channelId = ensureChannel(context, sound, vibrate)
+        val channelId = ensureChannel(context, sound, vibrate, toneId)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         val lockIntent = Intent(context, DhikrLockScreenActivity::class.java).apply {
@@ -274,15 +366,35 @@ object DhikrAlertNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val copyPi = PendingIntent.getBroadcast(
+            context,
+            7735,
+            Intent(context, DhikrNotificationActionReceiver::class.java).apply {
+                action = DhikrNotificationActionReceiver.ACTION_COPY
+                putExtra(DhikrNotificationActionReceiver.EXTRA_DHIKR_TEXT, dhikrText)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val tasbihPi = PendingIntent.getBroadcast(
+            context,
+            7736,
+            Intent(context, DhikrNotificationActionReceiver::class.java).apply {
+                action = DhikrNotificationActionReceiver.ACTION_TASBIH
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_noor)
             .setColor(android.graphics.Color.parseColor("#0E6E54"))
-            .setContentTitle("۞ نور القرآن • وقت الذكر")
+            .setContentTitle("۞ نور المؤذن • ذكّر قلبك بالله")
             .setContentText(dhikrText)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .setBigContentTitle("۞ نور القرآن • ذكّر قلبك بالله")
+                    .setBigContentTitle("۞ ذكّر قلبك بالله")
                     .bigText(dhikrText)
+                    .setSummaryText("نور القرآن والمؤذن")
             )
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(
@@ -292,10 +404,11 @@ object DhikrAlertNotifier {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(if (withFullScreenIntent) lockPi else openPi)
+            .addAction(0, "سبّح +١", tasbihPi)
+            .addAction(0, "نسخ", copyPi)
 
-        if (!sound) builder.setSound(null)
+        if (!sound || toneId == "none") builder.setSound(null)
         if (!vibrate) builder.setVibrate(longArrayOf(0L))
-
         if (withFullScreenIntent) {
             builder.setFullScreenIntent(lockPi, true)
         }

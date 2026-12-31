@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/services/azan_bridge.dart';
+import '../../core/services/azan_catalog.dart';
 import '../../core/services/hijri_date_service.dart';
 import '../../core/services/prayer_times_service.dart';
 import '../../core/services/settings_controller.dart';
 import '../../core/widgets/islamic_card.dart';
+import 'azan_settings_screen.dart';
+import 'islamic_calendar_screen.dart';
 
 class PrayerTimesScreen extends StatefulWidget {
   final SettingsController settings;
@@ -149,8 +154,26 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مواقيت الصلاة والتقويم'),
+        title: const Text('المؤذن ومواقيت الصلاة'),
         actions: [
+          IconButton(
+            tooltip: 'التقويم الهجري الشهري',
+            icon: const Icon(Icons.calendar_month_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => IslamicCalendarScreen(settings: s),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'إعدادات المؤذن وأصوات الأذان',
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AzanSettingsScreen(settings: s),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: 'تغيير المحافظة أو المدينة',
             icon: const Icon(Icons.location_on_rounded),
@@ -244,6 +267,102 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // أزرار الوصول السريع لإعدادات المؤذن والتقويم الشهري
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AzanSettingsScreen(settings: s),
+                    ),
+                  ),
+                  icon: const Icon(Icons.record_voice_over_rounded, size: 18),
+                  label: const Text('إعدادات المؤذن',
+                      style: TextStyle(fontSize: 13)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => IslamicCalendarScreen(settings: s),
+                    ),
+                  ),
+                  icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                  label: const Text('التقويم الشهري',
+                      style: TextStyle(fontSize: 13)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // بطاقة متابعة الصلوات اليومية وسلسلة الالتزام
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: cs.primary.withValues(alpha: 0.14),
+                    foregroundColor: cs.primary,
+                    child: Text(
+                      '${AppConstants.toArabicDigits(s.prayedToday.length)}/٥',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'تتبّع صلواتك اليوم',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        Text(
+                          s.prayedToday.length == 5
+                              ? 'تقبّل الله! أتممت صلوات اليوم كاملة 🌟'
+                              : 'اضغط ✓ بجانب كل صلاة أديتها اليوم لتعزيز التزامك',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (s.salahStreak > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: cs.secondary.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '🔥 ${AppConstants.toArabicDigits(s.salahStreak)} يوم',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.5,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -433,19 +552,32 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  dense: true,
-                  leading: Icon(Icons.explore_rounded, color: cs.primary),
+                  leading: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: CustomPaint(
+                      painter: _QiblaCompassPainter(
+                        bearingDeg: qibla,
+                        primary: cs.primary,
+                        gold: cs.secondary,
+                      ),
+                    ),
+                  ),
                   title: const Text(
                     'اتجاه القبلة الشريفة',
                     style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 13.8),
+                  ),
+                  subtitle: Text(
+                    'نحو الكعبة المشرفة من مدينة ${s.cityName.split('،').first}',
+                    style: const TextStyle(fontSize: 11),
                   ),
                   trailing: Text(
-                    '${AppConstants.toArabicDigits(qibla.round())}° من الشمال',
+                    '${AppConstants.toArabicDigits(qibla.round())}°',
                     style: TextStyle(
                       color: cs.primary,
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
+                      fontSize: 17,
                     ),
                   ),
                 ),
@@ -454,20 +586,27 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           ),
           const SizedBox(height: 14),
 
-          // جدول الصلوات الخمس + الشروق
+          // جدول الصلوات الخمس + الشروق مع تتبع الصلاة واختبار الأذان
           ...times.map((p) {
             final isNext = p.key == nextInfo.next.key;
+            final isObligatory = p.key != 'sunrise';
+            final isPrayed = s.prayedToday.contains(p.key);
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 color: isNext
                     ? cs.primaryContainer.withValues(alpha: 0.6)
-                    : null,
+                    : isPrayed
+                        ? const Color(0xFF0E6E54).withValues(alpha: 0.08)
+                        : null,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                   side: isNext
                       ? BorderSide(color: cs.primary, width: 1.4)
-                      : BorderSide.none,
+                      : isPrayed
+                          ? const BorderSide(
+                              color: Color(0xFF0E6E54), width: 1.0)
+                          : BorderSide.none,
                 ),
                 child: ListTile(
                   shape: RoundedRectangleBorder(
@@ -484,27 +623,86 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                     p.name,
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 16.5,
+                      fontSize: 16,
                       color: isNext ? cs.primary : null,
                     ),
                   ),
-                  subtitle: isNext
-                      ? Text(
-                          'الصلاة القادمة • بعد ${_formatCountdown(nextInfo.remaining)}',
-                          style: TextStyle(
-                            color: cs.primary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : null,
-                  trailing: Text(
-                    _formatTime(p.time),
+                  subtitle: Text(
+                    isNext
+                        ? 'القادمة • بعد ${_formatCountdown(nextInfo.remaining)}'
+                        : _formatTime(p.time),
                     style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: isNext ? cs.primary : cs.onSurface,
+                      color: isNext ? cs.primary : cs.onSurfaceVariant,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isNext)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Text(
+                            _formatTime(p.time),
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                              color: cs.primary,
+                            ),
+                          ),
+                        ),
+                      if (isObligatory) ...[
+                        IconButton(
+                          tooltip: 'اختبر أذان ${p.name}',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            Icons.volume_up_rounded,
+                            color: cs.primary,
+                            size: 21,
+                          ),
+                          onPressed: () {
+                            final voice = AzanCatalog.byId(
+                              p.key == 'fajr'
+                                  ? s.fajrMuezzinId
+                                  : s.defaultMuezzinId,
+                            );
+                            AzanBridge.instance.previewAzan(
+                              rawName: voice.rawName,
+                              muezzinName: voice.name,
+                              prayerName: p.name,
+                              prayerKey: p.key,
+                              openScreen: true,
+                            );
+                          },
+                        ),
+                        IconButton(
+                          tooltip: isPrayed ? 'تمت الصلاة' : 'تحديد كـ تم أداؤها',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            isPrayed
+                                ? Icons.check_circle_rounded
+                                : Icons.check_circle_outline_rounded,
+                            color: isPrayed
+                                ? const Color(0xFF0E6E54)
+                                : cs.onSurfaceVariant,
+                            size: 24,
+                          ),
+                          onPressed: () async {
+                            await s.togglePrayedToday(p.key);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ] else
+                        Text(
+                          _formatTime(p.time),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -541,4 +739,60 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         return Icons.nights_stay_rounded;
     }
   }
+}
+
+class _QiblaCompassPainter extends CustomPainter {
+  final double bearingDeg;
+  final Color primary;
+  final Color gold;
+
+  _QiblaCompassPainter({
+    required this.bearingDeg,
+    required this.primary,
+    required this.gold,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - 2;
+
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = primary.withValues(alpha: 0.12)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = gold.withValues(alpha: 0.85)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+
+    final rad = (bearingDeg - 90) * math.pi / 180.0;
+    final tip = Offset(c.dx + math.cos(rad) * (r - 5), c.dy + math.sin(rad) * (r - 5));
+    final perp1 = Offset(
+      c.dx + math.cos(rad + math.pi / 2) * 4.5,
+      c.dy + math.sin(rad + math.pi / 2) * 4.5,
+    );
+    final perp2 = Offset(
+      c.dx + math.cos(rad - math.pi / 2) * 4.5,
+      c.dy + math.sin(rad - math.pi / 2) * 4.5,
+    );
+    final needle = Path()
+      ..moveTo(tip.dx, tip.dy)
+      ..lineTo(perp1.dx, perp1.dy)
+      ..lineTo(perp2.dx, perp2.dy)
+      ..close();
+    canvas.drawPath(needle, Paint()..color = gold);
+    canvas.drawCircle(c, 3.5, Paint()..color = primary);
+  }
+
+  @override
+  bool shouldRepaint(covariant _QiblaCompassPainter old) =>
+      old.bearingDeg != bearingDeg || old.primary != primary || old.gold != gold;
 }

@@ -220,6 +220,12 @@ class NotificationService {
     required bool sound,
     required bool vibrate,
     bool lockScreenEnabled = true,
+    bool alsoShowNotification = true,
+    String toneId = 'breeze',
+    String overlayStyle = 'emerald',
+    String overlayPosition = 'top',
+    int overlayDurationSec = 14,
+    String overlayFontSize = 'medium',
   }) async {
     _inAppTimer?.cancel();
     _inAppTimer = null;
@@ -234,6 +240,12 @@ class NotificationService {
         sound: sound,
         vibrate: vibrate,
         lockScreenEnabled: lockScreenEnabled,
+        alsoShowNotification: alsoShowNotification,
+        toneId: toneId,
+        overlayStyle: overlayStyle,
+        overlayPosition: overlayPosition,
+        overlayDurationSec: overlayDurationSec,
+        overlayFontSize: overlayFontSize,
         dhikrs: const [],
       );
       if (!kIsWeb) {
@@ -259,6 +271,12 @@ class NotificationService {
       sound: sound,
       vibrate: vibrate,
       lockScreenEnabled: lockScreenEnabled,
+      alsoShowNotification: alsoShowNotification,
+      toneId: toneId,
+      overlayStyle: overlayStyle,
+      overlayPosition: overlayPosition,
+      overlayDurationSec: overlayDurationSec,
+      overlayFontSize: overlayFontSize,
       dhikrs: pool,
     );
 
